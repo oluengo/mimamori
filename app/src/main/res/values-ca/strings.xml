@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mode_question">Què farà aquest mòbil?</string>
+    <string name="mode_camera">Càmera</string>
+    <string name="mode_camera_text">Es queda a casa, vigila i desa els clips.</string>
+    <string name="mode_viewer">Visor</string>
+    <string name="mode_viewer_text">Per veure la càmera des d’aquest mòbil.</string>
+    <string name="mode_note">Els dos mòbils han de ser a la teva xarxa de Tailscale. Pots canviar de mode després.</string>
+    <string name="change_mode">Canviar de mode</string>
+    <string name="pair_title">Vincular un visor</string>
+    <string name="pair_scan_hint">Escaneja’l amb Mimamori en mode Visor.</string>
+    <string name="pair_qr">Codi QR per vincular</string>
+    <string name="copy_code">Copiar codi</string>
+    <string name="copied">Codi copiat</string>
+    <string name="no_tailscale">Tailscale està apagat en aquest mòbil. Encén-lo perquè surti el codi.</string>
+    <string name="camera_relay_down">No arribo a Citrine en aquest mòbil. Comprova que està engegat.</string>
+    <string name="relay_refused">El relé ha rebutjat el missatge: %1$s</string>
+    <string name="ask_title">Deixar que aquest mòbil vegi la càmera?</string>
+    <string name="ask_check">Comprova que el visor mostra el mateix número</string>
+    <string name="reject">Rebutjar</string>
+    <string name="approve">Aprovar</string>
+    <string name="linked_viewers">Visors vinculats · %1$d</string>
+    <string name="no_viewers">Cap. Ningú pot veure la càmera.</string>
+    <string name="remove">Treure</string>
+    <string name="connect_title">Connectar amb la càmera</string>
+    <string name="scan_hint">Apunta al QR que mostra el mòbil que fa de càmera.</string>
+    <string name="allow_camera">Permetre la càmera per escanejar</string>
+    <string name="paste_code">Enganxar codi</string>
+    <string name="bad_code">Aquest codi no és de Mimamori.</string>
+    <string name="code_without_relay">A aquest codi li falta l’adreça del relé. Copia el codi sencer de la càmera.</string>
+    <string name="wait_title">Aprova aquest visor a la càmera</string>
+    <string name="wait_text">Comprova que allà surt el mateix número.</string>
+    <string name="viewer_relay_down">No arribo al relé de la càmera. Comprova Tailscale als dos mòbils.</string>
+    <string name="rejected">La càmera ha rebutjat aquest visor.</string>
+    <string name="cancel">Cancel·lar</string>
+    <string name="connected_to">Connectat amb %1$s</string>
+    <string name="live_next">Aquest mòbil ja està vinculat. El directe arriba a la propera versió.</string>
+    <string name="unlink">Desvincular</string>
+</resources>

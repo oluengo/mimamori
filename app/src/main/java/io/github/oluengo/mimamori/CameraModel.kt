@@ -1,0 +1,121 @@
+package io.github.oluengo.mimamori
+
+import android.app.Application
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.oluengo.mimamori.nostr.Event
+import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.nostr.Relay
+import io.github.oluengo.mimamori.nostr.unhex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PairRequest(val pubkey: String, val nonce: String, val name: String, val code: String)
+
+data class CameraState(
+    /** Text of the QR; null while Tailscale is off. */
+    val qr: String? = null,
+    val relayDown: Boolean = false,
+    val refused: String? = null,
+    val request: PairRequest? = null,
+    val viewers: List<Peer> = emptyList(),
+)
+
+/** Camera side of pairing. It only listens while its screen is open. */
+class CameraModel(app: Application) : AndroidViewModel(app) {
+    private val store = Store(app)
+    private val privateKey = store.privateKey(Mode.CAMERA)
+    private val publicKey = Keys.publicKey(privateKey)
+    private val rejected = mutableSetOf<String>()
+    private var relay: Relay? = null
+    private var ticker: Job? = null
+    private var lastSeen = 0L
+
+    private val _state = MutableStateFlow(CameraState(viewers = store.viewers))
+    val state = _state.asStateFlow()
+
+    fun start() {
+        if (relay != null) return
+        relay = Relay(
+            url = "ws://127.0.0.1:$CITRINE_PORT",
+            privateKey = privateKey,
+            filter = Pairing.filter(publicKey),
+            onConnected = { up -> _state.update { it.copy(relayDown = !up, refused = null) } },
+            onRefused = { reason -> _state.update { it.copy(refused = reason) } },
+            onEvent = ::receive,
+        ).also { it.open() }
+        ticker = viewModelScope.launch {
+            while (true) {
+                val address = Tailscale.address()
+                _state.update { it.copy(qr = address?.let { ip -> Nip19.nprofile(publicKey, "ws://$ip:$CITRINE_PORT") }) }
+                // The viewer repeats its request; if it stops, it has gone away.
+                if (System.currentTimeMillis() - lastSeen > 20_000) _state.update { it.copy(request = null) }
+                delay(2000)
+            }
+        }
+    }
+
+    fun stop() {
+        relay?.close()
+        relay = null
+        ticker?.cancel()
+        _state.update { it.copy(request = null) }
+    }
+
+    fun approve() {
+        val request = _state.value.request ?: return
+        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name))
+        reply(request.pubkey, request.nonce, Pairing.ACCEPT)
+        _state.update { it.copy(request = null) }
+    }
+
+    fun reject() {
+        val request = _state.value.request ?: return
+        rejected += request.nonce
+        reply(request.pubkey, request.nonce, Pairing.REJECT)
+        _state.update { it.copy(request = null) }
+    }
+
+    fun remove(viewer: Peer) = saveViewers(store.viewers.filter { it.pubkey != viewer.pubkey })
+
+    private fun saveViewers(viewers: List<Peer>) {
+        store.viewers = viewers
+        _state.update { it.copy(viewers = viewers) }
+    }
+
+    private fun receive(event: Event) {
+        val message = Pairing.open(event, privateKey) ?: return
+        val current = _state.value.request
+        val isCurrent = current?.pubkey == event.pubkey && current.nonce == message.nonce
+        when (message.type) {
+            Pairing.CANCEL -> if (isCurrent) _state.update { it.copy(request = null) }
+            Pairing.REQUEST -> when {
+                message.nonce in rejected -> reply(event.pubkey, message.nonce, Pairing.REJECT)
+                store.viewers.any { it.pubkey == event.pubkey } -> reply(event.pubkey, message.nonce, Pairing.ACCEPT)
+                isCurrent -> lastSeen = System.currentTimeMillis()
+                // One at a time: any other viewer keeps asking and gets its turn.
+                current == null -> {
+                    lastSeen = System.currentTimeMillis()
+                    val code = Pairing.code(publicKey, event.pubkey.unhex(), message.nonce)
+                    _state.update { it.copy(request = PairRequest(event.pubkey, message.nonce, message.name, code)) }
+                }
+            }
+        }
+    }
+
+    private fun reply(viewer: String, nonce: String, type: String) {
+        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL)))
+    }
+
+    override fun onCleared() = stop()
+
+    private companion object {
+        const val CITRINE_PORT = 4869
+    }
+}

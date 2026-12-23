@@ -1,0 +1,147 @@
+package io.github.oluengo.mimamori.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import io.github.oluengo.mimamori.CameraModel
+import io.github.oluengo.mimamori.PairRequest
+import io.github.oluengo.mimamori.Peer
+import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.nostr.unhex
+
+@Composable
+fun CameraPairingScreen(onChangeMode: () -> Unit, model: CameraModel = viewModel()) {
+    val state by model.state.collectAsStateWithLifecycle()
+    LifecycleStartEffect(model) {
+        model.start()
+        onStopOrDispose { model.stop() }
+    }
+    Screen {
+        Title(stringResource(R.string.pair_title))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val request = state.request
+            if (request != null) Ask(request, model::reject, model::approve) else Code(state.qr)
+            if (state.relayDown) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
+            state.refused?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
+
+            Text(stringResource(R.string.linked_viewers, state.viewers.size), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
+            state.viewers.forEach { ViewerRow(it) { model.remove(it) } }
+        }
+        LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), onClick = onChangeMode)
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) = Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp),
+    color = Color.White,
+    border = BorderStroke(1.dp, Palette.line),
+    content = content,
+)
+
+@Composable
+private fun Code(qr: String?) = Card {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        if (qr == null) {
+            Note(stringResource(R.string.no_tailscale), color = Palette.danger)
+        } else {
+            Qr(qr)
+            Note(stringResource(R.string.pair_scan_hint), align = TextAlign.Center)
+            PlainButton(stringResource(R.string.copy_code)) {
+                clipboard.setText(AnnotatedString(qr))
+                android.widget.Toast.makeText(context, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Qr(text: String) {
+    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
+    val label = stringResource(R.string.pair_qr)
+    Canvas(Modifier.size(248.dp).background(Color.White).semantics { contentDescription = label }) {
+        // Whole pixels per module, so no gaps show between them.
+        val module = (size.width / matrix.width).toInt().coerceAtLeast(1).toFloat()
+        val start = (size.width - module * matrix.width) / 2
+        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+            if (matrix[x, y]) drawRect(Palette.text, Offset(start + x * module, start + y * module), Size(module, module))
+        }
+    }
+}
+
+@Composable
+private fun Ask(request: PairRequest, onReject: () -> Unit, onApprove: () -> Unit) = Card {
+    Column(Modifier.padding(20.dp), Arrangement.spacedBy(14.dp)) {
+        Title(stringResource(R.string.ask_title), 18)
+        Column {
+            Text(request.name, color = Palette.text, fontSize = 14.sp)
+            Note(shortNpub(request.pubkey))
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Palette.background, RoundedCornerShape(12.dp)).padding(14.dp),
+            Arrangement.spacedBy(4.dp),
+            Alignment.CenterHorizontally,
+        ) {
+            Text(request.code, color = Palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
+            Note(stringResource(R.string.ask_check), align = TextAlign.Center)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PlainButton(stringResource(R.string.reject), Modifier.weight(1f), onReject)
+            MainButton(stringResource(R.string.approve), Modifier.weight(1f), onApprove)
+        }
+    }
+}
+
+@Composable
+private fun ViewerRow(viewer: Peer, onRemove: () -> Unit) = Card {
+    Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(viewer.name, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(shortNpub(viewer.pubkey), color = Palette.muted, fontSize = 12.sp)
+        }
+        LinkButton(stringResource(R.string.remove), color = Palette.danger, onClick = onRemove)
+    }
+}
+
+private fun shortNpub(pubkey: String) = Nip19.npub(pubkey.unhex()).let { it.take(12) + "…" + it.takeLast(5) }

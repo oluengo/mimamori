@@ -1,0 +1,119 @@
+package io.github.oluengo.mimamori
+
+import android.app.Application
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.oluengo.mimamori.nostr.Event
+import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.nostr.Relay
+import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.randomBytes
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class ScanError { BAD_CODE, NO_RELAY, REJECTED }
+
+sealed interface ViewerState {
+    data class Scan(val error: ScanError? = null) : ViewerState
+    data class Waiting(val code: String, val relayDown: Boolean = false, val refused: String? = null) : ViewerState
+    data class Linked(val camera: Peer) : ViewerState
+}
+
+/** Viewer side of pairing. */
+class ViewerModel(app: Application) : AndroidViewModel(app) {
+    private class Attempt(val camera: ByteArray, val relayUrl: String, val nonce: String)
+
+    private val store = Store(app)
+    private val privateKey = store.privateKey(Mode.VIEWER)
+    private val publicKey = Keys.publicKey(privateKey)
+    private var relay: Relay? = null
+    private var attempt: Attempt? = null
+    private var repeater: Job? = null
+
+    private val _state = MutableStateFlow(initialState())
+    val state = _state.asStateFlow()
+
+    /** [text] is what the QR says, or what was pasted. */
+    fun connect(text: String) {
+        if (attempt != null) return
+        val profile = Nip19.parse(text)
+        val url = profile?.relays?.firstOrNull { it.startsWith("ws://") || it.startsWith("wss://") }
+        if (profile == null || url == null) {
+            _state.value = ViewerState.Scan(if (profile == null) ScanError.BAD_CODE else ScanError.NO_RELAY)
+            return
+        }
+        val next = Attempt(profile.publicKey, url, randomBytes(16).hex())
+        attempt = next
+        _state.value = ViewerState.Waiting(Pairing.code(next.camera, publicKey, next.nonce))
+        relay = Relay(
+            url = url,
+            privateKey = privateKey,
+            filter = Pairing.filter(publicKey),
+            onConnected = { up ->
+                waiting { it.copy(relayDown = !up, refused = null) }
+                if (up) send(Pairing.REQUEST)
+            },
+            onRefused = { reason -> waiting { it.copy(refused = reason) } },
+            onEvent = ::receive,
+        ).also { it.open() }
+        // Ephemeral events are not stored, so keep asking until the camera answers.
+        repeater = viewModelScope.launch {
+            while (true) {
+                delay(5000)
+                send(Pairing.REQUEST)
+            }
+        }
+    }
+
+    fun cancel() {
+        send(Pairing.CANCEL)
+        finish(ViewerState.Scan())
+    }
+
+    fun unlink() {
+        store.cameras = emptyList()
+        _state.value = ViewerState.Scan()
+    }
+
+    private fun receive(event: Event) {
+        val current = attempt ?: return
+        if (event.pubkey != current.camera.hex()) return
+        val message = Pairing.open(event, privateKey)?.takeIf { it.nonce == current.nonce } ?: return
+        when (message.type) {
+            Pairing.ACCEPT -> {
+                val camera = Peer(event.pubkey, message.name, current.relayUrl)
+                store.cameras = listOf(camera)
+                finish(ViewerState.Linked(camera))
+            }
+            Pairing.REJECT -> finish(ViewerState.Scan(ScanError.REJECTED))
+        }
+    }
+
+    private fun send(type: String) {
+        val current = attempt ?: return
+        relay?.publish(Pairing.seal(privateKey, current.camera, Message(type, current.nonce, Build.MODEL)))
+    }
+
+    private fun waiting(change: (ViewerState.Waiting) -> ViewerState.Waiting) {
+        (_state.value as? ViewerState.Waiting)?.let { _state.value = change(it) }
+    }
+
+    private fun finish(next: ViewerState) {
+        repeater?.cancel()
+        relay?.close()
+        relay = null
+        attempt = null
+        _state.value = next
+    }
+
+    private fun initialState() = store.cameras.firstOrNull()?.let { ViewerState.Linked(it) } ?: ViewerState.Scan()
+
+    override fun onCleared() {
+        relay?.close()
+    }
+}

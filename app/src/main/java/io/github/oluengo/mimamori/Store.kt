@@ -1,0 +1,93 @@
+package io.github.oluengo.mimamori
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.unhex
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+enum class Mode { CAMERA, VIEWER }
+
+/** The other phone of a link. [relay] is only used by the viewer, to find its camera. */
+data class Peer(val pubkey: String, val name: String, val relay: String = "")
+
+/** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
+class Store(context: Context) {
+    private val prefs = context.getSharedPreferences("mimamori", Context.MODE_PRIVATE)
+
+    var mode: Mode?
+        get() = prefs.getString("mode", null)?.let { name -> Mode.entries.find { it.name == name } }
+        set(value) = prefs.edit().putString("mode", value?.name).apply()
+
+    /** Viewers approved by this camera. */
+    var viewers: List<Peer>
+        get() = peers("viewers")
+        set(value) = savePeers("viewers", value)
+
+    /** Cameras this viewer is linked to. A list, although the app handles one for now. */
+    var cameras: List<Peer>
+        get() = peers("cameras")
+        set(value) = savePeers("cameras", value)
+
+    /** Private key of a mode, created the first time. */
+    fun privateKey(mode: Mode): ByteArray {
+        val slot = "key_${mode.name}"
+        prefs.getString(slot, null)?.let { return decrypt(it.unhex()) }
+        return Keys.generate().also { prefs.edit().putString(slot, encrypt(it).hex()).commit() }
+    }
+
+    private fun peers(slot: String): List<Peer> = runCatching {
+        Json.parseToJsonElement(prefs.getString(slot, "[]")!!).jsonArray.map {
+            val peer = it.jsonObject
+            fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
+            Peer(text("pubkey"), text("name"), text("relay"))
+        }
+    }.getOrDefault(emptyList())
+
+    private fun savePeers(slot: String, peers: List<Peer>) {
+        val json = JsonArray(
+            peers.map {
+                JsonObject(mapOf("pubkey" to JsonPrimitive(it.pubkey), "name" to JsonPrimitive(it.name), "relay" to JsonPrimitive(it.relay)))
+            },
+        )
+        prefs.edit().putString(slot, json.toString()).apply()
+    }
+
+    private fun wrappingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(spec) }.generateKey()
+    }
+
+    private fun encrypt(data: ByteArray): ByteArray = Cipher.getInstance(AES).run {
+        init(Cipher.ENCRYPT_MODE, wrappingKey())
+        iv + doFinal(data)
+    }
+
+    private fun decrypt(data: ByteArray): ByteArray = Cipher.getInstance(AES).run {
+        init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(128, data, 0, 12))
+        doFinal(data, 12, data.size - 12)
+    }
+
+    private companion object {
+        const val ALIAS = "mimamori"
+        const val AES = "AES/GCM/NoPadding"
+    }
+}

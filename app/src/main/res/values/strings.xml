@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Mimamori</string>
+    <string name="mode_question">What will this phone do?</string>
+    <string name="mode_camera">Camera</string>
+    <string name="mode_camera_text">Stays at home, keeps watch and stores the clips.</string>
+    <string name="mode_viewer">Viewer</string>
+    <string name="mode_viewer_text">To see the camera from this phone.</string>
+    <string name="mode_note">Both phones must be on your Tailscale network. You can change the mode later.</string>
+    <string name="change_mode">Change mode</string>
+    <string name="pair_title">Link a viewer</string>
+    <string name="pair_scan_hint">Scan it with Mimamori in Viewer mode.</string>
+    <string name="pair_qr">Pairing QR code</string>
+    <string name="copy_code">Copy code</string>
+    <string name="copied">Code copied</string>
+    <string name="no_tailscale">Tailscale is off on this phone. Turn it on to show the code.</string>
+    <string name="camera_relay_down">Cannot reach Citrine on this phone. Check that it is running.</string>
+    <string name="relay_refused">The relay refused the message: %1$s</string>
+    <string name="ask_title">Let this phone see the camera?</string>
+    <string name="ask_check">Check that the viewer shows the same number</string>
+    <string name="reject">Reject</string>
+    <string name="approve">Approve</string>
+    <string name="linked_viewers">Linked viewers · %1$d</string>
+    <string name="no_viewers">None. Nobody can see the camera.</string>
+    <string name="remove">Remove</string>
+    <string name="connect_title">Connect to the camera</string>
+    <string name="scan_hint">Point at the QR shown by the camera phone.</string>
+    <string name="allow_camera">Allow the camera to scan</string>
+    <string name="paste_code">Paste code</string>
+    <string name="bad_code">That is not a Mimamori code.</string>
+    <string name="code_without_relay">That code has no relay address. Copy the full code from the camera.</string>
+    <string name="wait_title">Approve this viewer on the camera</string>
+    <string name="wait_text">Check that the same number shows there.</string>
+    <string name="viewer_relay_down">Cannot reach the camera’s relay. Check Tailscale on both phones.</string>
+    <string name="rejected">The camera rejected this viewer.</string>
+    <string name="cancel">Cancel</string>
+    <string name="connected_to">Connected to %1$s</string>
+    <string name="live_next">This phone is linked. Live view arrives in the next version.</string>
+    <string name="unlink">Unlink</string>
+</resources>
