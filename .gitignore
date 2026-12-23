@@ -4,6 +4,8 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+node_modules/
+ci/package*.json
 *.apk
 *.jks
 *.keystore
