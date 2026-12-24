@@ -115,7 +115,7 @@ class Store(context: Context) {
     var account: Account?
         get() = secret("account")?.let { Json.parseToJsonElement(it).jsonObject }?.let {
             fun text(key: String) = it[key]?.jsonPrimitive?.content
-            Account(text("pubkey") ?: return null, text("signer"), text("bunker"), text("client"))
+            Account(text("pubkey").orEmpty(), text("signer"), text("bunker"), text("client"))
         }
         set(value) = saveSecret(
             "account",

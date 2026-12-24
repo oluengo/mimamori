@@ -158,8 +158,10 @@ class Signer(private val context: Context) {
 
     // Bunker
 
-    private suspend fun remote(account: Account, method: String, values: List<String>): String? =
-        remote(BunkerAddress.parse(account.bunker!!) ?: return null, account.clientKey!!.unhex(), method, values)
+    private suspend fun remote(account: Account, method: String, values: List<String>): String? {
+        val address = BunkerAddress.parse(account.bunker!!) ?: return null
+        return remote(address, account.clientKey!!.unhex(), method, values)
+    }
 
     private suspend fun remote(address: BunkerAddress, key: ByteArray, method: String, values: List<String>, patience: Long = 60_000): String? =
         withContext(Dispatchers.Main) {
