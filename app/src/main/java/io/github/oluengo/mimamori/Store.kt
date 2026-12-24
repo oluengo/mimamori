@@ -32,6 +32,11 @@ class Store(context: Context) {
         get() = prefs.getString("mode", null)?.let { name -> Mode.entries.find { it.name == name } }
         set(value) = prefs.edit().putString("mode", value?.name).apply()
 
+    /** Whether the camera should be running; false after stopping it by hand. */
+    var cameraOn: Boolean
+        get() = prefs.getBoolean("camera_on", true)
+        set(value) = prefs.edit().putBoolean("camera_on", value).apply()
+
     /** Viewers approved by this camera. */
     var viewers: List<Peer>
         get() = peers("viewers")

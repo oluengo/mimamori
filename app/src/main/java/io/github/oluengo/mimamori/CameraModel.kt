@@ -8,6 +8,8 @@ import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.Relay
+import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,6 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Citrine's default port. */
+const val CITRINE_PORT = 4869
+
+/** How Citrine says that a key is missing from its lists. */
+fun isNotAllowed(reason: String) = "pubkey not allowed" in reason
+
 data class PairRequest(val pubkey: String, val nonce: String, val name: String, val code: String)
 
 data class CameraState(
@@ -23,6 +31,8 @@ data class CameraState(
     val qr: String? = null,
     val relayDown: Boolean = false,
     val refused: String? = null,
+    /** The relay does not let this camera's messages through. */
+    val notAllowed: Boolean = false,
     val request: PairRequest? = null,
     val viewers: List<Peer> = emptyList(),
 )
@@ -36,6 +46,10 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     private var relay: Relay? = null
     private var ticker: Job? = null
     private var lastSeen = 0L
+    private var probes = emptySet<String>()
+
+    /** For the relay's list of allowed keys. */
+    val npub: String = Nip19.npub(publicKey)
 
     private val _state = MutableStateFlow(CameraState(viewers = store.viewers))
     val state = _state.asStateFlow()
@@ -46,8 +60,17 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
             url = "ws://127.0.0.1:$CITRINE_PORT",
             privateKey = privateKey,
             filter = Pairing.filter(publicKey),
-            onConnected = { up -> _state.update { it.copy(relayDown = !up, refused = null) } },
-            onRefused = { reason -> _state.update { it.copy(refused = reason) } },
+            onConnected = { up ->
+                _state.update { it.copy(relayDown = !up, refused = null, notAllowed = false) }
+                if (up) probe()
+            },
+            onResult = { id, accepted, reason ->
+                when {
+                    accepted -> if (id !in probes) _state.update { it.copy(refused = null) }
+                    isNotAllowed(reason) -> _state.update { it.copy(notAllowed = true) }
+                    else -> _state.update { it.copy(refused = reason) }
+                }
+            },
             onEvent = ::receive,
         ).also { it.open() }
         ticker = viewModelScope.launch {
@@ -59,6 +82,21 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
                 delay(2000)
             }
         }
+    }
+
+    /**
+     * A message from a stranger to the camera, and one back. The relay's answers tell whether
+     * viewers can get through before anybody tries. Runs again when the relay restarts.
+     */
+    private fun probe() {
+        val stranger = Keys.generate()
+        val message = Message(Pairing.PROBE, randomBytes(16).hex(), "")
+        val events = listOf(
+            Pairing.seal(stranger, publicKey, message),
+            Pairing.seal(privateKey, Keys.publicKey(stranger), message),
+        )
+        probes = events.map { it.id }.toSet()
+        events.forEach { relay?.publish(it) }
     }
 
     fun stop() {
@@ -114,8 +152,4 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() = stop()
-
-    private companion object {
-        const val CITRINE_PORT = 4869
-    }
 }

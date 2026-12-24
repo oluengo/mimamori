@@ -33,8 +33,10 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
+            adb logcat -c
             adb reverse tcp:4869 tcp:4869
-            ./gradlew --no-daemon connectedDebugAndroidTest
+            ./gradlew --no-daemon connectedDebugAndroidTest || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
       - if: failure()
         run: cat relay.log; find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +

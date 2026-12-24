@@ -26,7 +26,8 @@ class Relay(
     private val privateKey: ByteArray,
     private val filter: JsonObject,
     private val onConnected: (Boolean) -> Unit,
-    private val onRefused: (String) -> Unit,
+    /** Event id, whether the relay took it, and why not. */
+    private val onResult: (String, Boolean, String) -> Unit,
     private val onEvent: (Event) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -73,8 +74,8 @@ class Relay(
                         if (event.isValid()) post(webSocket) { onEvent(event) }
                     }
                     "AUTH" -> authenticate(webSocket, message[1].jsonPrimitive.content)
-                    "OK" -> if (message[2].jsonPrimitive.booleanOrNull == false) refused(webSocket, message[3].jsonPrimitive.content)
-                    "CLOSED" -> refused(webSocket, message[2].jsonPrimitive.content)
+                    "OK" -> result(webSocket, message[1].jsonPrimitive.content, message[2].jsonPrimitive.booleanOrNull != false, message.getOrNull(3)?.jsonPrimitive?.content.orEmpty())
+                    "CLOSED" -> result(webSocket, "", false, message[2].jsonPrimitive.content)
                 }
             }
         }
@@ -95,9 +96,9 @@ class Relay(
         subscribe()
     }
 
-    private fun refused(webSocket: WebSocket, reason: String) {
+    private fun result(webSocket: WebSocket, id: String, accepted: Boolean, reason: String) {
         // Expected before authenticating; the message is sent again afterwards.
-        if (!reason.startsWith("auth-required")) post(webSocket) { onRefused(reason) }
+        if (!reason.startsWith("auth-required")) post(webSocket) { onResult(id, accepted, reason) }
     }
 
     private fun retry(webSocket: WebSocket) = post(webSocket) {

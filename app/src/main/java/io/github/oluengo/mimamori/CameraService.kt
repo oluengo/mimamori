@@ -1,0 +1,190 @@
+package io.github.oluengo.mimamori
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import io.github.oluengo.mimamori.live.CameraStreamer
+import io.github.oluengo.mimamori.nostr.Event
+import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.nostr.Relay
+import io.github.oluengo.mimamori.nostr.unhex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ServiceState(
+    val running: Boolean = false,
+    val relayUp: Boolean = false,
+    val watching: Int = 0,
+    val cameraError: Boolean = false,
+)
+
+/** Keeps the camera reachable with the screen off, and answers the approved viewers. */
+class CameraService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val store by lazy { Store(this) }
+    private val privateKey by lazy { store.privateKey(Mode.CAMERA) }
+    private var relay: Relay? = null
+    private var streamer: CameraStreamer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try {
+            ServiceCompat.startForeground(this, RUNNING_ID, runningNotification(0), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        } catch (e: Exception) {
+            // Android only allows this with the app on screen; it may have restarted us on its own.
+            android.util.Log.w("Mimamori", "Cannot start the camera service", e)
+            askToOpen(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (relay == null) open()
+        return START_STICKY
+    }
+
+    private fun open() {
+        getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
+        // Held for as long as the camera is on: this phone is meant to stay plugged in.
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mimamori:camera")
+            .also { @Suppress("WakelockTimeout") it.acquire() }
+        val streamer = CameraStreamer(applicationContext, ::send) { watching, error ->
+            if (watching != _state.value.watching) {
+                getSystemService(NotificationManager::class.java).notify(RUNNING_ID, runningNotification(watching))
+            }
+            _state.update { it.copy(watching = watching, cameraError = error) }
+        }.also { this.streamer = it }
+        relay = Relay(
+            url = "ws://127.0.0.1:$CITRINE_PORT",
+            privateKey = privateKey,
+            filter = Pairing.filter(Keys.publicKey(privateKey)),
+            onConnected = { up -> _state.update { it.copy(relayUp = up) } },
+            onResult = { _, _, _ -> },
+            onEvent = ::receive,
+        ).also { it.open() }
+        _state.value = ServiceState(running = true)
+        scope.launch {
+            while (true) {
+                delay(2000)
+                streamer.tick(store.viewers.map { it.pubkey }.toSet())
+            }
+        }
+    }
+
+    private fun receive(event: Event) {
+        val message = Pairing.open(event, privateKey) ?: return
+        val viewer = event.pubkey
+        if (store.viewers.none { it.pubkey == viewer }) {
+            if (message.type == Pairing.LIVE_START) send(viewer, message.nonce, Pairing.LIVE_DENIED, "")
+            return
+        }
+        when (message.type) {
+            Pairing.LIVE_START -> streamer?.start(viewer, message.nonce)
+            Pairing.LIVE_ANSWER -> streamer?.answer(viewer, message.nonce, message.data)
+            Pairing.LIVE_STOP -> streamer?.stop(viewer, message.nonce)
+        }
+    }
+
+    private fun send(viewer: String, nonce: String, type: String, data: String) {
+        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL, data)))
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        streamer?.release()
+        streamer = null
+        relay?.close()
+        relay = null
+        wakeLock?.release()
+        _state.value = ServiceState()
+        super.onDestroy()
+    }
+
+    private fun runningNotification(watching: Int): Notification {
+        channel(this, RUNNING_CHANNEL, R.string.channel_camera, NotificationManager.IMPORTANCE_LOW)
+        return NotificationCompat.Builder(this, RUNNING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_camera)
+            .setContentTitle(getString(if (watching > 0) R.string.notification_live else R.string.notification_ready))
+            .setContentIntent(openApp(this))
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val RUNNING_ID = 1
+        private const val ALERT_ID = 2
+        private const val RUNNING_CHANNEL = "camera"
+        private const val ALERT_CHANNEL = "alerts"
+
+        private val _state = MutableStateFlow(ServiceState())
+        val state = _state.asStateFlow()
+
+        /** Only with the app on screen and the camera permission granted. */
+        fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, CameraService::class.java))
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, CameraService::class.java))
+        }
+
+        fun askToOpen(context: Context) {
+            channel(context, ALERT_CHANNEL, R.string.channel_alerts, NotificationManager.IMPORTANCE_HIGH)
+            val notification = NotificationCompat.Builder(context, ALERT_CHANNEL)
+                .setSmallIcon(R.drawable.ic_camera)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.notification_open))
+                .setContentIntent(openApp(context))
+                .setAutoCancel(true)
+                .build()
+            context.getSystemService(NotificationManager::class.java).notify(ALERT_ID, notification)
+        }
+
+        private fun openApp(context: Context) = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        private fun channel(context: Context, id: String, name: Int, importance: Int) = context
+            .getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(id, context.getString(name), importance))
+    }
+}
+
+/**
+ * After a restart or an update. Android does not let an app use the camera from the background, so
+ * the app opens itself if the user allowed it, and otherwise leaves a notification to tap.
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val store = Store(context)
+        if (store.mode != Mode.CAMERA || !store.cameraOn) return
+        CameraService.askToOpen(context)
+        if (Settings.canDrawOverlays(context)) {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(MainActivity.FROM_BOOT, true),
+            )
+        }
+    }
+}

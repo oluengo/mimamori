@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.abs
 
 /** Messages between a camera and a viewer: encrypted, inside ephemeral events the relay does not store. */
-class Message(val type: String, val nonce: String, val name: String)
+class Message(val type: String, val nonce: String, val name: String, val data: String = "")
 
 object Pairing {
     const val KIND = 25050
@@ -23,6 +23,16 @@ object Pairing {
     const val CANCEL = "pair_cancel"
     const val ACCEPT = "pair_accept"
     const val REJECT = "pair_reject"
+
+    /** Only checks whether the relay lets messages through; nobody acts on it. */
+    const val PROBE = "probe"
+
+    /** Live view. The nonce identifies the session; offer and answer carry the SDP in [Message.data]. */
+    const val LIVE_START = "live_start"
+    const val LIVE_OFFER = "live_offer"
+    const val LIVE_ANSWER = "live_answer"
+    const val LIVE_STOP = "live_stop"
+    const val LIVE_DENIED = "live_denied"
 
     private const val MAX_AGE = 600L
 
@@ -51,6 +61,7 @@ object Pairing {
                 "t" to JsonPrimitive(message.type),
                 "n" to JsonPrimitive(message.nonce),
                 "name" to JsonPrimitive(message.name),
+                "d" to JsonPrimitive(message.data),
             ),
         )
         val content = Nip44.encrypt(json.toString(), Nip44.conversationKey(from, to))
@@ -65,6 +76,11 @@ object Pairing {
         val json = Json.parseToJsonElement(text).jsonObject
         val nonce = json.getValue("n").jsonPrimitive.content
         require(nonce.unhex().size == 16)
-        Message(json.getValue("t").jsonPrimitive.content, nonce, json.getValue("name").jsonPrimitive.content.take(40))
+        Message(
+            type = json.getValue("t").jsonPrimitive.content,
+            nonce = nonce,
+            name = json.getValue("name").jsonPrimitive.content.take(40),
+            data = json["d"]?.jsonPrimitive?.content.orEmpty(),
+        )
     }.getOrNull()
 }

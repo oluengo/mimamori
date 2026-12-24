@@ -1,7 +1,7 @@
 # Mimamori (beta)
 
 > [!WARNING]
-> **Mimamori is in beta.** For now it only links the two phones: there is no live view, recording or alerts yet. Things may break or change between versions, so do not rely on it for security.
+> **Mimamori is in beta.** For now it links the two phones and shows the camera live: there is no motion detection, recording or alerts yet. Things may break or change between versions, so do not rely on it for security.
 
 Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
 
@@ -15,7 +15,7 @@ One app, two modes:
 Beta, in development.
 
 - [x] Choose a mode and link phones by QR, with approval on the camera
-- [ ] Live view (WebRTC)
+- [x] Live view (WebRTC), with the camera phone's screen off
 - [ ] Motion detection and clips
 - [ ] Alerts (NIP-17) and arm/pause from both sides
 
@@ -36,6 +36,16 @@ Install the same APK on both phones from [Releases](https://github.com/oluengo/m
 3. Both phones show the same four digits. Approve on the camera if they match.
 
 Each mode has its own Nostr key, created on the phone and encrypted with the Android Keystore. The camera only listens for new viewers while the linking screen is open, and you can remove a viewer at any time.
+
+## Live view
+
+Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching.
+
+Android does not let an app start using the camera in the background. To have the camera back after a restart without touching the phone, allow Mimamori to display over other apps: it is only used to open the app by itself.
+
+## If Citrine only accepts some keys
+
+Add the camera's npub to both lists in Citrine's access control settings: "Accept events signed by" and "Accept events that refer to". The app shows the npub when this is needed. Paste the npub, not the pairing code: Citrine 3.4.1 and earlier store an `nprofile` as is, and it never matches.
 
 ## Build
 

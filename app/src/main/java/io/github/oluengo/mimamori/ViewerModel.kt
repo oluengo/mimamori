@@ -58,7 +58,7 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
                 waiting { it.copy(relayDown = !up, refused = null) }
                 if (up) send(Pairing.REQUEST)
             },
-            onRefused = { reason -> waiting { it.copy(refused = reason) } },
+            onResult = { _, accepted, reason -> waiting { it.copy(refused = reason.takeIf { !accepted }) } },
             onEvent = ::receive,
         ).also { it.open() }
         // Ephemeral events are not stored, so keep asking until the camera answers.

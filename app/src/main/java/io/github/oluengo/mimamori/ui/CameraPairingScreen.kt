@@ -47,7 +47,7 @@ import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
 
 @Composable
-fun CameraPairingScreen(onChangeMode: () -> Unit, model: CameraModel = viewModel()) {
+fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleStartEffect(model) {
         model.start()
@@ -59,13 +59,14 @@ fun CameraPairingScreen(onChangeMode: () -> Unit, model: CameraModel = viewModel
             val request = state.request
             if (request != null) Ask(request, model::reject, model::approve) else Code(state.qr)
             if (state.relayDown) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
+            if (state.notAllowed) AllowInCitrine(model.npub)
             state.refused?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
 
             Text(stringResource(R.string.linked_viewers, state.viewers.size), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
             state.viewers.forEach { ViewerRow(it) { model.remove(it) } }
         }
-        LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), onClick = onChangeMode)
+        PlainButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onBack)
     }
 }
 
@@ -77,6 +78,23 @@ private fun Card(content: @Composable () -> Unit) = Surface(
     border = BorderStroke(1.dp, Palette.line),
     content = content,
 )
+
+/** Shown only while the relay's allow list keeps viewers out. */
+@Composable
+private fun AllowInCitrine(npub: String) = Card {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp)) {
+        Title(stringResource(R.string.citrine_title), 16)
+        Note(stringResource(R.string.citrine_steps), color = Palette.text)
+        Text(npub, color = Palette.muted, fontSize = 12.sp)
+        PlainButton(stringResource(R.string.copy_npub), Modifier.fillMaxWidth()) {
+            clipboard.setText(AnnotatedString(npub))
+            android.widget.Toast.makeText(context, R.string.npub_copied, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        Note(stringResource(R.string.citrine_warning))
+    }
+}
 
 @Composable
 private fun Code(qr: String?) = Card {

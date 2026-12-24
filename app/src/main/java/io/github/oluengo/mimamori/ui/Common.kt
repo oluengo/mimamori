@@ -27,6 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.isNotAllowed
+
+/** What the viewer reads when the camera's relay refuses a message. */
+@Composable
+fun refusedText(reason: String): String =
+    if (isNotAllowed(reason)) stringResource(R.string.viewer_not_allowed) else stringResource(R.string.relay_refused, reason)
 
 object Palette {
     val background = Color(0xFFF6F6F4)
