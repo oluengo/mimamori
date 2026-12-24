@@ -91,7 +91,7 @@
     <string name="motion">Movimiento</string>
     <string name="by_hand">Grabado a mano</string>
     <string name="local_note">Los clips se guardan en el móvil de la cámara. Nada pasa por servidores.</string>
-    <string name="clips_summary">%1$d clips · %2$s · se borran a los 7 días</string>
+    <string name="clips_summary">Clips: %1$d · %2$s · se borran a los 7 días</string>
     <string name="no_clips">Aún no hay clips. Pulsa Grabar, o Vigilar para que grabe cuando algo se mueva.</string>
     <string name="loading_clips">Conectando con la cámara…</string>
     <string name="downloading">Trayendo el clip… %1$d %%</string>

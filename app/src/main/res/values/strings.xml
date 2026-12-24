@@ -92,7 +92,7 @@
     <string name="motion">Movement</string>
     <string name="by_hand">Recorded by hand</string>
     <string name="local_note">Clips stay on the camera phone. Nothing goes through servers.</string>
-    <string name="clips_summary">%1$d clips · %2$s · deleted after 7 days</string>
+    <string name="clips_summary">Clips: %1$d · %2$s · deleted after 7 days</string>
     <string name="no_clips">No clips yet. Press Record, or Keep watch to record when something moves.</string>
     <string name="loading_clips">Connecting to the camera…</string>
     <string name="downloading">Bringing the clip… %1$d%%</string>

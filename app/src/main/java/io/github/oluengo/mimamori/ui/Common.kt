@@ -60,6 +60,10 @@ fun MimamoriTheme(content: @Composable () -> Unit) = MaterialTheme(
         surface = Color.White,
         onSurface = Palette.text,
         error = Palette.danger,
+        secondaryContainer = Color(0xFFDBEAFE),
+        onSecondaryContainer = Palette.accent,
+        surfaceContainerHigh = Color.White,
+        outline = Color(0xFF8A8A84),
     ),
     content = content,
 )

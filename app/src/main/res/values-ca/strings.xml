@@ -91,7 +91,7 @@
     <string name="motion">Moviment</string>
     <string name="by_hand">Gravat a mà</string>
     <string name="local_note">Els clips es desen al mòbil de la càmera. Res no passa per servidors.</string>
-    <string name="clips_summary">%1$d clips · %2$s · s’esborren als 7 dies</string>
+    <string name="clips_summary">Clips: %1$d · %2$s · s’esborren als 7 dies</string>
     <string name="no_clips">Encara no hi ha clips. Prem Gravar, o Vigilar perquè gravi quan alguna cosa es mogui.</string>
     <string name="loading_clips">Connectant amb la càmera…</string>
     <string name="downloading">Portant el clip… %1$d %%</string>

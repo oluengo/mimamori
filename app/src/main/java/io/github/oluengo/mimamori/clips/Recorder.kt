@@ -65,6 +65,7 @@ class Recorder(
     private val recent = ArrayDeque<Sample>()
     private var lastFrameUs = 0L
     private var analyzedAt = 0L
+    private var settledAt = 0L
     private var moved: Box? = null
     private var motionAt = 0L
     private var wanted = Recording.NONE
@@ -78,8 +79,7 @@ class Recorder(
     fun arm(on: Boolean) {
         armed = on
         handler.post {
-            detector.reset()
-            setMoved(null)
+            unsettle()
             if (!on) motionAt = 0
             update()
         }
@@ -131,8 +131,7 @@ class Recorder(
     fun cameraClosed() {
         handler.post {
             closeEncoder()
-            detector.reset()
-            setMoved(null)
+            unsettle()
             motionAt = 0
         }
     }
@@ -149,7 +148,8 @@ class Recorder(
 
     private fun process(frame: VideoFrame) {
         val now = SystemClock.elapsedRealtime()
-        if (armed && now - analyzedAt >= ANALYSIS_INTERVAL) {
+        if (settledAt == 0L) settledAt = now + SETTLING
+        if (armed && now >= settledAt && now - analyzedAt >= ANALYSIS_INTERVAL) {
             analyzedAt = now
             setMoved(detector.analyze(luma(frame), frame.rotation, sensitivity, ignored))
             if (moved != null) motionAt = now
@@ -173,6 +173,13 @@ class Recorder(
         }
         if (!armed && !byHand) closeEncoder()
         if (wanted != before) onRecording(wanted)
+    }
+
+    /** The camera takes a moment to adjust to the light, which looks like movement. */
+    private fun unsettle() {
+        settledAt = 0
+        detector.reset()
+        setMoved(null)
     }
 
     private fun setMoved(box: Box?) {
@@ -199,7 +206,10 @@ class Recorder(
     private fun encode(frame: VideoFrame) {
         val w = frame.rotatedWidth and 1.inv()
         val h = frame.rotatedHeight and 1.inv()
-        if (codec == null || w != width || h != height) openEncoder(w, h)
+        if (codec == null || w != width || h != height) {
+            if (codec != null) unsettle()
+            openEncoder(w, h)
+        }
         val timeUs = frame.timestampNs / 1000
         if (timeUs <= lastFrameUs) return
         lastFrameUs = timeUs
@@ -331,6 +341,7 @@ class Recorder(
 
     companion object {
         private const val ANALYSIS_INTERVAL = 300L
+        private const val SETTLING = 4000L
         private const val BEFORE_MOTION_US = 5_000_000L
         private const val AFTER_MOTION = 15_000L
         private const val MAX_CLIP = 5 * 60_000L
