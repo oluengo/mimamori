@@ -25,6 +25,10 @@ Beta, in development.
 - Both phones on the same Tailscale network
 - Citrine running on the camera phone, on its default port (4869), and reachable from the Tailscale network
 
+## Install
+
+Install the same APK on both phones from [Releases](https://github.com/oluengo/mimamori/releases). Betas are marked as pre-releases; in Obtainium, turn on pre-releases to receive them.
+
 ## How linking works
 
 1. The camera shows a QR with its public key and the Tailscale address of its relay (`nprofile`).

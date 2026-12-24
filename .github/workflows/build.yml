@@ -41,6 +41,11 @@ jobs:
           MIMAMORI_KEY_ALIAS: ${{ secrets.MIMAMORI_KEY_ALIAS }}
           MIMAMORI_KEY_PASSWORD: ${{ secrets.MIMAMORI_KEY_PASSWORD }}
         run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+      - name: Check signature and release notes
+        if: env.MIMAMORI_KEYSTORE != ''
+        run: |
+          ci/check-apk.sh app/build/outputs/apk/release/app-release.apk
+          ci/release-notes.sh "$(ci/version.sh)"
       - uses: actions/upload-artifact@v4
         with:
           name: mimamori-apk

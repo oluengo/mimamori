@@ -1,0 +1,61 @@
+name: Publicar
+
+# Started by hand only. Builds the version in app/build.gradle.kts and creates its release.
+# Versions before 1.0.0 are betas, published as pre-releases.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version, notes and key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MIMAMORI_KEYSTORE_BASE64 }}
+        run: |
+          version="$(ci/version.sh)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2>&1; then
+            echo "::error::v$version already exists. Raise versionName and versionCode first."
+            exit 1
+          fi
+          ci/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The signing key is missing from the secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "MIMAMORI_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and build
+        env:
+          MIMAMORI_STORE_PASSWORD: ${{ secrets.MIMAMORI_STORE_PASSWORD }}
+          MIMAMORI_KEY_ALIAS: ${{ secrets.MIMAMORI_KEY_ALIAS }}
+          MIMAMORI_KEY_PASSWORD: ${{ secrets.MIMAMORI_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+      - name: Create release
+        run: |
+          apk="$RUNNER_TEMP/mimamori-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          sha="$(ci/check-apk.sh "$apk")"
+          printf '\nSigning certificate (SHA-256): `%s`\n' "$sha" >> "$RUNNER_TEMP/notes.md"
+          options=(--title "Mimamori $VERSION")
+          if [[ "$VERSION" == 0.* ]]; then
+            options=(--title "Mimamori $VERSION (beta)" --prerelease)
+          fi
+          gh release create "v$VERSION" "$apk" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}"
