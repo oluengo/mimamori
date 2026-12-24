@@ -116,8 +116,7 @@
     <string name="settings_offline">Conéctate a la cámara para cambiar sus ajustes.</string>
     <string name="this_phone">Este móvil</string>
     <string name="camera_home_note">Funciona con la pantalla apagada. La cámara solo se usa al vigilar, al grabar o mientras alguien mira.</string>
-    <string name="torch_on">Linterna</string>
-    <string name="torch_off">Apagar luz</string>
+    <string name="torch">Linterna</string>
     <string name="low_light">Poca luz</string>
     <string name="automatic">Auto</string>
     <string name="always">Siempre</string>

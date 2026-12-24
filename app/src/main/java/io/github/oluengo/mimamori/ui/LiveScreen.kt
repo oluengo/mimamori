@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,7 +107,7 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                     model.remote.record(!byHand)
                 }
                 if (status?.hasTorch == true) {
-                    Action(R.drawable.ic_torch, stringResource(if (status.torch) R.string.torch_off else R.string.torch_on), true) {
+                    Action(R.drawable.ic_torch, stringResource(R.string.torch), true, active = status.torch) {
                         model.remote.torch(!status.torch)
                     }
                 }
@@ -128,15 +129,15 @@ private suspend fun capture(context: Context, picture: Bitmap) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon: Int, text: String, enabled: Boolean, onClick: () -> Unit) = Surface(
+private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon: Int, text: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) = Surface(
     onClick = onClick,
-    modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f),
+    modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f).semantics { selected = active },
     enabled = enabled,
     shape = RoundedCornerShape(12.dp),
-    color = Color.White,
-    border = BorderStroke(1.dp, Palette.line),
+    color = if (active) Color(0xFFFEF3C7) else Color.White,
+    border = BorderStroke(1.dp, if (active) Color(0xFFF59E0B) else Palette.line),
 ) {
-    Column(Modifier.heightIn(min = 64.dp).padding(8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Palette.text)
         Text(text, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }

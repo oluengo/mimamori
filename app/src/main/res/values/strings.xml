@@ -117,8 +117,7 @@
     <string name="settings_offline">Connect to the camera to change its settings.</string>
     <string name="this_phone">This phone</string>
     <string name="camera_home_note">Works with the screen off. The camera is only used while keeping watch, recording, or while someone is watching.</string>
-    <string name="torch_on">Light</string>
-    <string name="torch_off">Light off</string>
+    <string name="torch">Light</string>
     <string name="low_light">Low light</string>
     <string name="automatic">Auto</string>
     <string name="always">Always</string>

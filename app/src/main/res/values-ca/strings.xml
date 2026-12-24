@@ -116,8 +116,7 @@
     <string name="settings_offline">Connecta’t a la càmera per canviar-ne els ajustos.</string>
     <string name="this_phone">Aquest mòbil</string>
     <string name="camera_home_note">Funciona amb la pantalla apagada. La càmera només s’usa en vigilar, en gravar o mentre algú mira.</string>
-    <string name="torch_on">Llanterna</string>
-    <string name="torch_off">Apagar llum</string>
+    <string name="torch">Llanterna</string>
     <string name="low_light">Poca llum</string>
     <string name="automatic">Auto</string>
     <string name="always">Sempre</string>
