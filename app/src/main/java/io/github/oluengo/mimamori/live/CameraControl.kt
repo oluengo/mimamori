@@ -1,16 +1,24 @@
 package io.github.oluengo.mimamori.live
 
 import android.content.Context
+import android.os.SystemClock
+import android.text.format.DateUtils
 import android.util.Base64
 import android.util.Log
+import io.github.oluengo.mimamori.Mode
+import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.PhoneState
+import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.account.Alerts
+import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.ClipStore
 import io.github.oluengo.mimamori.clips.Recorder
 import io.github.oluengo.mimamori.clips.Recording
+import io.github.oluengo.mimamori.nostr.Nip19
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +59,9 @@ class CameraControl(
     private val hasTorch = PhoneCamera.hasTorch(context)
     private var torch = false
     private var nightNow = false
+    private val alerts = Alerts(store.privateKey(Mode.CAMERA))
+    private var alertedAt = 0L
+    private var testedAt = 0L
 
     var recording = Recording.NONE
         private set
@@ -117,6 +128,7 @@ class CameraControl(
     fun opened(viewer: String) {
         channels[viewer]?.send(status(viewer).toString())
         sendClipList(viewer)
+        sendPeople(viewer)
     }
 
     fun detach(viewer: String) {
@@ -133,7 +145,10 @@ class CameraControl(
     fun permissionsChanged() {
         transfers.keys.filter { !permissions(it).allows(Permission.CLIPS) }.forEach { transfers.remove(it)?.cancel() }
         broadcast()
-        channels.keys.forEach(::sendClipList)
+        channels.keys.forEach {
+            sendClipList(it)
+            sendPeople(it)
+        }
     }
 
     fun receive(viewer: String, text: String) {
@@ -145,7 +160,7 @@ class CameraControl(
             // Each value has its own.
             "set", "stop", "video" -> null
             "torch" -> Permission.NIGHT
-            "thumb", "get" -> Permission.CLIPS
+            "thumb", "get", "alerts", "alert_test" -> Permission.CLIPS
             else -> Permission.FULL
         }
         if (needed != null && !can.allows(needed)) return
@@ -158,6 +173,13 @@ class CameraControl(
                 channels[viewer]?.send(message("thumb", "id" to JsonPrimitive(text("id")), "jpg" to JsonPrimitive(picture)).toString())
             }
             "get" -> send(viewer, text("id"), (order["n"] as? JsonPrimitive)?.intOrNull ?: return)
+            "alerts" -> setAlerts(viewer, text("to"))
+            "alert_test" -> testAlert(viewer)
+            "people" -> {
+                val known = store.viewers.map { it.pubkey }.toSet()
+                proposed = People.parse(order["list"]).filter { it.pubkey !in known }.distinctBy { it.pubkey }
+                onChange()
+            }
             "video" -> onVideo(viewer, (order["on"] as? JsonPrimitive)?.booleanOrNull != false)
             "stop" -> transfers.remove(viewer)?.cancel()
             "del" -> scope.launch {
@@ -165,6 +187,49 @@ class CameraControl(
                 clipsChanged()
             }
         }
+    }
+
+    /** People a viewer asks to add. They only count once accepted on this phone. */
+    var proposed = emptyList<Peer>()
+        private set
+
+    fun answerProposed(accept: Boolean) {
+        if (accept) {
+            val known = store.viewers.map { it.pubkey }.toSet()
+            store.viewers += proposed.filter { it.pubkey !in known }
+        }
+        proposed = emptyList()
+        onChange()
+        permissionsChanged()
+    }
+
+    private fun setAlerts(viewer: String, account: String) {
+        if (account.isNotEmpty() && Nip19.key(account) != account) return
+        store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(alerts = account) else it }
+        broadcast()
+    }
+
+    private fun testAlert(viewer: String) {
+        val account = store.viewers.find { it.pubkey == viewer }?.alerts.orEmpty()
+        val now = SystemClock.elapsedRealtime()
+        if (account.isEmpty() || now - testedAt < 5000) return
+        testedAt = now
+        scope.launch {
+            val sent = alerts.send(account, context.getString(R.string.alert_test, store.cameraName), tries = 1)
+            channels[viewer]?.send(message("alert", "sent" to JsonPrimitive(sent)).toString())
+        }
+    }
+
+    /** One message every five minutes at most, however much moves. */
+    private fun alert() {
+        val now = SystemClock.elapsedRealtime()
+        if (alertedAt != 0L && now - alertedAt < ALERT_EVERY) return
+        val accounts = store.viewers.filter { it.alerts.isNotEmpty() && it.permissions.allows(Permission.CLIPS) }.map { it.alerts }.distinct()
+        if (accounts.isEmpty()) return
+        alertedAt = now
+        val hour = DateUtils.formatDateTime(context, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_TIME)
+        val text = context.getString(R.string.alert_motion, store.cameraName, hour)
+        accounts.forEach { account -> scope.launch { if (!alerts.send(account, text)) Log.w("Mimamori", "Alert not sent") } }
     }
 
     private fun set(order: JsonObject, can: Set<Permission>) {
@@ -219,6 +284,7 @@ class CameraControl(
 
     private fun recordingChanged(now: Recording) {
         if (recording == Recording.NONE) recordingSince = System.currentTimeMillis()
+        if (now == Recording.MOTION && recording != Recording.MOTION) alert()
         recording = now
         onChange()
         broadcast()
@@ -263,9 +329,9 @@ class CameraControl(
         set(JsonObject(mapOf(key to json)), setOf(Permission.FULL))
     }
 
-    private fun status(viewer: String) = status(permissions(viewer))
+    private fun status(viewer: String) = status(permissions(viewer), store.viewers.find { it.pubkey == viewer }?.alerts.orEmpty())
 
-    private fun status(can: Set<Permission>): JsonObject {
+    private fun status(can: Set<Permission>, account: String = ""): JsonObject {
         val seesClips = can.allows(Permission.CLIPS)
         val phone = PhoneState.read(context)
         return message(
@@ -283,12 +349,18 @@ class CameraControl(
             "night" to JsonPrimitive(store.night.name),
             "nightNow" to JsonPrimitive(nightNow),
             "can" to JsonPrimitive(Permission.text(can)),
+            "alerts" to JsonPrimitive(account),
             "clips" to JsonPrimitive(if (seesClips) clipCount else 0),
             "bytes" to JsonPrimitive(if (seesClips) clipBytes else 0),
             "battery" to JsonPrimitive(phone.level),
             "charging" to JsonPrimitive(phone.charging),
             "temp" to JsonPrimitive(phone.temperature),
         )
+    }
+
+    /** For the backup of whoever has full control. */
+    private fun sendPeople(viewer: String) {
+        if (permissions(viewer).allows(Permission.FULL)) channels[viewer]?.send(message("people", "list" to People.toJson(store.viewers)).toString())
     }
 
     private fun sendClipList(viewer: String) {
@@ -329,6 +401,7 @@ class CameraControl(
 
     companion object {
         val LINES = listOf(480, 720, 1080)
+        private const val ALERT_EVERY = 5 * 60_000L
         private const val PIECE = 16_000
         private const val MAX_WAITING = 512_000L
     }

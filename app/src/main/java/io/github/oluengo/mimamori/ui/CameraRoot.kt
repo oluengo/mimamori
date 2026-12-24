@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -108,6 +109,14 @@ fun CameraRoot(onChangeMode: () -> Unit) {
             else -> openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
         }
     }
+
+    if (service.proposed.isNotEmpty() && page != Page.PEOPLE) AlertDialog(
+        onDismissRequest = {},
+        title = { Title(stringResource(R.string.add_people), 18) },
+        text = { Note(stringResource(R.string.add_people_note) + "\n\n" + service.proposed.joinToString("\n") { "· " + it.name }, color = Palette.text) },
+        confirmButton = { LinkButton(stringResource(R.string.add), color = Palette.accent) { CameraService.current?.answerProposed(true) } },
+        dismissButton = { LinkButton(stringResource(R.string.cancel)) { CameraService.current?.answerProposed(false) } },
+    )
 
     when (page) {
         Page.PEOPLE -> {

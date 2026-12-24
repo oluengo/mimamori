@@ -1,0 +1,181 @@
+package io.github.oluengo.mimamori.ui
+
+import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.account.AccountModel
+import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.nostr.unhex
+
+/** A camera in the list of alerts. */
+class AlertSource(
+    val name: String,
+    /** Account that gets this camera's alerts; empty for none, null if it cannot be asked now. */
+    val account: String?,
+    /** How the last test went. */
+    val tested: Boolean?,
+    val onSet: (String) -> Unit,
+    val onTest: () -> Unit,
+)
+
+/** Opens Amber, or the bunker's page, when the account needs the user. */
+@Composable
+fun SignerCalls(model: AccountModel) {
+    val context = LocalContext.current
+    val call by model.signer.call.collectAsStateWithLifecycle()
+    val approval by model.signer.approval.collectAsStateWithLifecycle()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { model.signer.call.value?.finish(it.data) }
+    LaunchedEffect(call) { call?.let { next -> runCatching { launcher.launch(next.intent) }.onFailure { next.finish(null) } } }
+    LaunchedEffect(approval) {
+        approval?.let {
+            open(context, it)
+            model.signer.approvalShown()
+        }
+    }
+}
+
+/** Account, alerts and backup, all in one. */
+@Composable
+fun NostrPage(model: AccountModel, cameras: List<AlertSource>, onRestored: () -> Unit) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val account = state.account
+    if (account == null) {
+        Section(stringResource(R.string.account)) {
+            Note(stringResource(R.string.account_note))
+            if (remember { model.signer.hasAmber() }) {
+                MainButton(stringResource(if (state.busy) R.string.wait else R.string.enter_amber), Modifier.fillMaxWidth(), model::enterWithAmber)
+            }
+            var address by remember { mutableStateOf("") }
+            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("bunker://…") }, singleLine = true)
+            if (address.isNotBlank()) {
+                PlainButton(stringResource(if (state.busy) R.string.wait else R.string.enter_bunker), Modifier.fillMaxWidth()) { model.enterWithBunker(address) }
+            }
+            state.error?.let { Note(stringResource(it), color = Palette.danger) }
+        }
+        return
+    }
+
+    Section(stringResource(R.string.account)) {
+        val npub = remember(account) { Nip19.npub(account.pubkey.unhex()) }
+        Text(npub.take(14) + "…" + npub.takeLast(8), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Note(if (account.bunker != null) "Bunker" else "Amber")
+        PlainButton(stringResource(R.string.leave), Modifier.fillMaxWidth()) {
+            cameras.forEach { if (it.account == account.pubkey) it.onSet("") }
+            model.leave()
+        }
+    }
+
+    if (cameras.isNotEmpty()) Section(stringResource(R.string.alerts)) {
+        Note(stringResource(R.string.alerts_note))
+        cameras.forEach { camera ->
+            val on = camera.account == account.pubkey
+            SwitchRow(
+                camera.name,
+                if (camera.account == null) stringResource(R.string.not_connected) else null,
+                on,
+                enabled = camera.account != null,
+            ) { camera.onSet(if (it) account.pubkey else "") }
+            if (on) {
+                LinkButton(stringResource(R.string.test_alert), color = Palette.accent, onClick = camera.onTest)
+                camera.tested?.let {
+                    Note(stringResource(if (it) R.string.test_sent else R.string.test_failed), color = if (it) Palette.muted else Palette.danger)
+                }
+            }
+        }
+    }
+
+    var choosingPassword by remember { mutableStateOf(false) }
+    Section(stringResource(R.string.backup)) {
+        Note(stringResource(R.string.backup_note))
+        val found = state.found
+        if (found != null) {
+            Note(stringResource(R.string.backup_found, dateText(found)), color = Palette.text)
+            MainButton(stringResource(if (state.busy) R.string.wait else R.string.restore), Modifier.fillMaxWidth()) { model.restore(onRestored) }
+            PlainButton(stringResource(R.string.keep_this_phone), Modifier.fillMaxWidth(), model::replace)
+        } else {
+            Note(
+                when {
+                    state.pending -> stringResource(R.string.backup_pending)
+                    state.savedAt == 0L -> stringResource(R.string.backup_none)
+                    else -> stringResource(R.string.backup_saved, dateText(state.savedAt))
+                },
+                color = Palette.text,
+            )
+            PlainButton(stringResource(if (state.busy) R.string.wait else R.string.save_now), Modifier.fillMaxWidth(), model::saveNow)
+            SwitchRow(stringResource(R.string.backup_password), stringResource(R.string.backup_password_note), state.hasPassword, enabled = !state.busy) {
+                if (it) choosingPassword = true else model.setPassword(null)
+            }
+        }
+        if (!state.asksPassword) state.error?.let { Note(stringResource(it), color = Palette.danger) }
+    }
+
+    if (choosingPassword) PasswordDialog(new = true, error = null, busy = false, onCancel = { choosingPassword = false }) {
+        choosingPassword = false
+        model.setPassword(it)
+    }
+    if (state.asksPassword) PasswordDialog(new = false, state.error?.let { stringResource(it) }, state.busy, model::cancelPassword) { model.unlock(it, onRestored) }
+}
+
+@Composable
+private fun PasswordDialog(new: Boolean, error: String?, busy: Boolean, onCancel: () -> Unit, onDone: (String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val ready = !busy && if (new) password.length >= 8 && password == again else password.isNotEmpty()
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Title(stringResource(R.string.backup_password), 18) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PasswordField(stringResource(R.string.password), password) { password = it }
+                if (new) {
+                    PasswordField(stringResource(R.string.password_again), again) { again = it }
+                    Note(stringResource(R.string.password_note))
+                }
+                if (error != null) Note(error, color = Palette.danger)
+            }
+        },
+        confirmButton = {
+            LinkButton(stringResource(if (busy) R.string.wait else if (new) R.string.save else R.string.restore), color = if (ready) Palette.accent else Palette.muted) {
+                if (ready) onDone(password)
+            }
+        },
+        dismissButton = { LinkButton(stringResource(R.string.cancel), onClick = onCancel) },
+    )
+}
+
+@Composable
+private fun PasswordField(label: String, value: String, onChange: (String) -> Unit) = OutlinedTextField(
+    value, onChange, Modifier.fillMaxWidth(),
+    label = { Text(label) },
+    singleLine = true,
+    visualTransformation = PasswordVisualTransformation(),
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+)
+
+@Composable
+private fun dateText(seconds: Long): String = DateUtils.formatDateTime(
+    LocalContext.current, seconds * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+)

@@ -46,6 +46,8 @@ data class ServiceState(
     val clipBytes: Long = 0,
     /** When the last clip with movement began, or 0. */
     val lastMotion: Long = 0,
+    /** People a viewer asks to add. */
+    val proposed: List<Peer> = emptyList(),
 )
 
 /** Keeps the camera reachable with the screen off, and answers the approved viewers. */
@@ -104,7 +106,7 @@ class CameraService : Service() {
             onLeft = { control?.detach(it) },
         ).also { this.streamer = it }
         _state.value = ServiceState(running = true)
-        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl)
+        control = CameraControl(this, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl)
         showControl()
         current = control
         relay = Relay(
@@ -156,6 +158,7 @@ class CameraService : Service() {
                 clips = control.clipCount,
                 clipBytes = control.clipBytes,
                 lastMotion = control.lastMotion,
+                proposed = control.proposed,
             )
         }
     }

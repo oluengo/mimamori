@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+Update both phones.
+
+- Several cameras at once: all of them together or one by one, and their clips in one list.
+- New menus: settings are an index, each part on its own page. The camera phone has a simpler home and can change its own settings.
+- Light and dark themes, colors and language.
+- Alerts: a private Nostr message when the camera records movement, every 5 minutes at most. Optional; enter with Amber or a bunker.
+- Backup of links, people and settings on your own relays, encrypted for you and, if you want, also with a password. No videos and no private keys.
+- Copy the settings of one camera to another.
+- About: source code, and Bitcoin, Lightning and zaps for the project.
+
 ## 0.5.0
 
 Update both phones. Alerts are still to come.

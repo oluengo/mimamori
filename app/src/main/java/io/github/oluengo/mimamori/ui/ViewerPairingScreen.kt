@@ -1,13 +1,22 @@
 package io.github.oluengo.mimamori.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -22,17 +31,41 @@ import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.ScanError
 import io.github.oluengo.mimamori.ViewerModel
 import io.github.oluengo.mimamori.ViewerState
+import io.github.oluengo.mimamori.account.AccountModel
 
 @Composable
 fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
-    (state as? ViewerState.Linked)?.let {
-        ViewerRoot(it.cameras, model, onChangeMode)
+    val account: AccountModel = viewModel()
+    var restoring by rememberSaveable { mutableStateOf(false) }
+    SignerCalls(account)
+    val current = state
+    if (current is ViewerState.Linked) {
+        ViewerRoot(current.cameras, model, account, onChangeMode)
+        return
+    }
+    if (restoring && current is ViewerState.Scan) {
+        BackHandler { restoring = false }
+        Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
+            PageHeader(stringResource(R.string.restore_nostr)) { restoring = false }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+                NostrPage(account, emptyList()) {
+                    restoring = false
+                    model.back()
+                }
+            }
+        }
         return
     }
     Screen {
-        when (val current = state) {
-            is ViewerState.Scan -> Scan(current.error, model::connect, onBack = model::back.takeIf { model.hasCameras }, onChangeMode)
+        when (current) {
+            is ViewerState.Scan -> Scan(
+                current.error,
+                model::connect,
+                onBack = model::back.takeIf { model.hasCameras },
+                onRestore = { restoring = true },
+                onChangeMode,
+            )
             is ViewerState.Waiting -> Waiting(current, model::cancel)
             is ViewerState.Linked -> Unit
         }
@@ -40,7 +73,7 @@ fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel
 }
 
 @Composable
-private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onBack: (() -> Unit)?, onChangeMode: () -> Unit) {
+private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onBack: (() -> Unit)?, onRestore: () -> Unit, onChangeMode: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     Title(stringResource(R.string.connect_title))
     QrScanner(Modifier.fillMaxWidth().weight(1f), onCode)
@@ -58,6 +91,7 @@ private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onBack
         BackHandler(onBack = onBack)
         LinkButton(stringResource(R.string.back), Modifier.align(Alignment.CenterHorizontally), onClick = onBack)
     } else {
+        LinkButton(stringResource(R.string.restore_nostr), Modifier.align(Alignment.CenterHorizontally), color = Palette.accent, onClick = onRestore)
         LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), onClick = onChangeMode)
     }
 }

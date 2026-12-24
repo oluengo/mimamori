@@ -4,7 +4,10 @@ import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.oluengo.mimamori.account.CameraInfo
+import io.github.oluengo.mimamori.account.Vault
 import io.github.oluengo.mimamori.live.Night
+import io.github.oluengo.mimamori.nostr.Account
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.ui.Accent
 import io.github.oluengo.mimamori.ui.Theme
@@ -32,6 +35,8 @@ data class Peer(
     val relay: String = "",
     /** Only used by the camera, for its viewers. */
     val permissions: Set<Permission> = emptySet(),
+    /** Only used by the camera: the account that gets its alerts, or empty. */
+    val alerts: String = "",
 )
 
 /** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
@@ -106,6 +111,51 @@ class Store(context: Context) {
         get() = peers("cameras")
         set(value) = savePeers("cameras", value)
 
+    /** The viewer's Nostr account. */
+    var account: Account?
+        get() = secret("account")?.let { Json.parseToJsonElement(it).jsonObject }?.let {
+            fun text(key: String) = it[key]?.jsonPrimitive?.content
+            Account(text("pubkey") ?: return null, text("signer"), text("bunker"), text("client"))
+        }
+        set(value) = saveSecret(
+            "account",
+            value?.let {
+                val values = mapOf("pubkey" to it.pubkey, "signer" to it.signer, "bunker" to it.bunker, "client" to it.clientKey)
+                JsonObject(values.filterValues { text -> text != null }.mapValues { entry -> JsonPrimitive(entry.value) }).toString()
+            },
+        )
+
+    /** Key made from the backup's password. */
+    var vaultKey: Vault.Key?
+        get() = secret("vault")?.split(":")?.let { (salt, rounds, key) -> Vault.Key(salt.unhex(), rounds.toInt(), key.unhex()) }
+        set(value) = saveSecret("vault", value?.let { "${it.salt.hex()}:${it.rounds}:${it.key.hex()}" })
+
+    /** Date of the last copy this phone saved or took, in seconds. */
+    var backupAt: Long
+        get() = prefs.getLong("backup_at", 0)
+        set(value) = prefs.edit().putLong("backup_at", value).apply()
+
+    var backupHash: String
+        get() = prefs.getString("backup_hash", "")!!
+        set(value) = prefs.edit().putString("backup_hash", value).apply()
+
+    /** Only once this phone's copy is the good one. */
+    var backupAuto: Boolean
+        get() = prefs.getBoolean("backup_auto", false)
+        set(value) = prefs.edit().putBoolean("backup_auto", value).apply()
+
+    /** Last known settings and people of a camera. */
+    fun cameraInfo(camera: String): CameraInfo? =
+        prefs.getString("info_$camera", null)?.let { runCatching { CameraInfo.parse(Json.parseToJsonElement(it)) }.getOrNull() }
+
+    fun saveCameraInfo(camera: String, info: CameraInfo) = prefs.edit().putString("info_$camera", info.toJson().toString()).apply()
+
+    private fun secret(slot: String): String? =
+        prefs.getString(slot, null)?.let { runCatching { String(decrypt(it.unhex())) }.getOrNull() }
+
+    private fun saveSecret(slot: String, value: String?) =
+        prefs.edit().putString(slot, value?.let { encrypt(it.toByteArray()).hex() }).apply()
+
     /** Private key of a mode, created the first time. */
     fun privateKey(mode: Mode): ByteArray {
         val slot = "key_${mode.name}"
@@ -119,7 +169,7 @@ class Store(context: Context) {
             fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
             // Viewers linked before permissions existed could do everything.
             val permissions = if ("can" in peer) Permission.parse(text("can")) else setOf(Permission.FULL)
-            Peer(text("pubkey"), text("name"), text("relay"), permissions)
+            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"))
         }
     }.getOrDefault(emptyList())
 
@@ -132,6 +182,7 @@ class Store(context: Context) {
                         "name" to JsonPrimitive(it.name),
                         "relay" to JsonPrimitive(it.relay),
                         "can" to JsonPrimitive(Permission.text(it.permissions)),
+                        "alerts" to JsonPrimitive(it.alerts),
                     ),
                 )
             },

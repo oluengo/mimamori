@@ -17,6 +17,15 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
+    <!-- To know whether Amber is installed. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="nostrsigner" />
+        </intent>
+    </queries>
+
     <!-- Cleartext ws:// is needed for the relay, reached over Tailscale (already encrypted);
          message contents are NIP-44 encrypted as well. -->
     <application

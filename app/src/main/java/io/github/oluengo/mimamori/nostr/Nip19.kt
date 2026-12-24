@@ -14,6 +14,10 @@ object Nip19 {
         return encode("nprofile", byteArrayOf(0, 32) + publicKey + byteArrayOf(1, url.size.toByte()) + url)
     }
 
+    /** A public key in hex, from hex or npub. */
+    fun key(text: String): String? =
+        text.trim().takeIf { Regex("[0-9a-f]{64}").matches(it) } ?: parse(text)?.publicKey?.hex()
+
     /** Accepts npub or nprofile, with or without "nostr:". Null if it is neither. */
     fun parse(text: String): Profile? = runCatching {
         val (prefix, data) = decode(text.trim().removePrefix("nostr:"))

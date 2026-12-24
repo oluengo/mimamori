@@ -51,11 +51,14 @@ import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.ViewerModel
+import io.github.oluengo.mimamori.account.AccountModel
+import io.github.oluengo.mimamori.account.CameraInfo
 import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.live.LiveState
 import io.github.oluengo.mimamori.live.RemoteState
+import kotlinx.coroutines.delay
 
 private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
     LIVE(R.string.tab_live, R.drawable.ic_viewer),
@@ -66,6 +69,7 @@ private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
 private const val APPEARANCE = "appearance"
 private const val PHONE = "phone"
 private const val ABOUT = "about"
+private const val NOSTR = "nostr"
 
 /** A linked camera, with its connection. */
 private class Linked(val peer: Peer, val model: LiveModel, val live: LiveState, val remote: RemoteState) {
@@ -76,7 +80,7 @@ private class Linked(val peer: Peer, val model: LiveModel, val live: LiveState, 
 }
 
 @Composable
-private fun rememberLinked(peer: Peer, visible: Boolean, viewer: ViewerModel): Linked {
+private fun rememberLinked(peer: Peer, visible: Boolean, viewer: ViewerModel, account: AccountModel): Linked {
     val model: LiveModel = viewModel(key = "live-" + peer.pubkey)
     val live by model.state.collectAsStateWithLifecycle()
     val remote by model.remote.state.collectAsStateWithLifecycle()
@@ -86,12 +90,23 @@ private fun rememberLinked(peer: Peer, visible: Boolean, viewer: ViewerModel): L
     }
     LaunchedEffect(visible) { model.show(visible) }
     remote.status?.name?.let { name -> LaunchedEffect(name) { viewer.renamed(peer, name) } }
+    val people = remote.people
+    remote.status?.takeIf { people != null && it.can.allows(Permission.FULL) }?.let { status ->
+        val info = CameraInfo.of(status, people!!)
+        LaunchedEffect(info) { account.remember(peer.pubkey, info) }
+    }
     return Linked(peer, model, live, remote)
 }
 
 /** The linked cameras: live view, clips and settings. All stay connected while the app is open. */
 @Composable
-fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit) {
+fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, onChangeMode: () -> Unit) {
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000)
+            account.tick()
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
     /** The public key of one camera, or null for all. */
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,7 +115,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit)
 
     val selected = if (peers.size == 1) peers.single().pubkey else chosen?.takeIf { key -> peers.any { it.pubkey == key } }
     val cameras = peers.map { peer ->
-        key(peer.pubkey) { rememberLinked(peer, visible = tab == Tab.LIVE && (selected == null || selected == peer.pubkey), viewer) }
+        key(peer.pubkey) { rememberLinked(peer, visible = tab == Tab.LIVE && (selected == null || selected == peer.pubkey), viewer, account) }
     }
     val shown = cameras.filter { selected == null || it.peer.pubkey == selected }
     val seesClips = cameras.any { it.seesClips }
@@ -119,6 +134,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit)
                 APPEARANCE -> stringResource(R.string.appearance)
                 PHONE -> stringResource(R.string.this_phone)
                 ABOUT -> stringResource(R.string.about)
+                NOSTR -> stringResource(R.string.nostr_page)
                 else -> cameras.find { it.peer.pubkey == page }?.name.orEmpty()
             }
             PageHeader(title) { page = null }
@@ -149,6 +165,13 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit)
                         null -> Index(cameras, viewer::add) { page = it }
                         APPEARANCE -> AppearanceSettings()
                         ABOUT -> AboutPage()
+                        NOSTR -> NostrPage(
+                            account,
+                            cameras.filter { it.seesClips }.map {
+                                AlertSource(it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
+                            },
+                            onRestored = viewer::back,
+                        )
                         PHONE -> Section {
                             UpdateSwitch()
                             PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
@@ -156,6 +179,8 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit)
                         else -> cameras.find { it.peer.pubkey == page }?.let { camera ->
                             CameraPage(
                                 camera,
+                                others = cameras.filter { it !== camera }.mapNotNull { other -> account.info(other.peer.pubkey)?.let { other.name to it } },
+                                onAskAgain = { viewer.askAgain(camera.peer) },
                                 onChooseZone = {
                                     chosen = camera.peer.pubkey
                                     choosingZone = true
@@ -200,6 +225,7 @@ private fun Index(cameras: List<Linked>, onAdd: () -> Unit, onOpen: (String) -> 
         val summary = if (status == null) stringResource(R.string.not_connected) else statusText(status) + " · ${status.lines}p"
         Entry(R.drawable.ic_camera, it.name, summary) { onOpen(it.peer.pubkey) }
     } + Entry(R.drawable.ic_plus, stringResource(R.string.add_camera), onClick = onAdd),
+    listOf(Entry(R.drawable.ic_user, stringResource(R.string.nostr_page)) { onOpen(NOSTR) }),
     listOf(
         Entry(R.drawable.ic_brush, stringResource(R.string.appearance)) { onOpen(APPEARANCE) },
         Entry(R.drawable.ic_phone, stringResource(R.string.this_phone)) { onOpen(PHONE) },
@@ -208,12 +234,14 @@ private fun Index(cameras: List<Linked>, onAdd: () -> Unit, onOpen: (String) -> 
 )
 
 @Composable
-private fun CameraPage(camera: Linked, onChooseZone: () -> Unit, onUnlink: () -> Unit) {
+private fun CameraPage(camera: Linked, others: List<Pair<String, CameraInfo>>, onAskAgain: () -> Unit, onChooseZone: () -> Unit, onUnlink: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
+    var copying by remember { mutableStateOf<Pair<String, CameraInfo>?>(null) }
     val status = camera.status
     val set: SetCamera = camera.model.remote::set
     if (status == null) {
-        Note(stringResource(R.string.settings_offline))
+        Note(stringResource(if (camera.live.denied) R.string.ask_again_note else R.string.settings_offline))
+        if (camera.live.denied) MainButton(stringResource(R.string.ask_again), Modifier.fillMaxWidth(), onAskAgain)
     } else {
         WatchSettings(status, set, onChooseZone)
         PictureSettings(status, set)
@@ -225,8 +253,25 @@ private fun CameraPage(camera: Linked, onChooseZone: () -> Unit, onUnlink: () ->
             val battery = if (status.charging) R.string.battery_charging else R.string.battery_not_charging
             Note(stringResource(R.string.battery) + ": " + stringResource(battery, status.battery))
             Note(stringResource(R.string.temperature) + ": " + "%.0f °C".format(status.temperature))
+            if (status.can.allows(Permission.FULL)) others.forEach { other ->
+                PlainButton(stringResource(R.string.copy_from, other.first), Modifier.fillMaxWidth()) { copying = other }
+            }
         }
         PlainButton(stringResource(R.string.unlink), Modifier.fillMaxWidth()) { asking = true }
+    }
+    copying?.let { (name, info) ->
+        AlertDialog(
+            onDismissRequest = { copying = null },
+            title = { Title(stringResource(R.string.copy_from, name), 18) },
+            text = { Note(stringResource(R.string.copy_from_note), color = Palette.text) },
+            confirmButton = {
+                LinkButton(stringResource(R.string.copy), color = Palette.accent) {
+                    camera.model.remote.copyFrom(info)
+                    copying = null
+                }
+            },
+            dismissButton = { LinkButton(stringResource(R.string.cancel)) { copying = null } },
+        )
     }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },

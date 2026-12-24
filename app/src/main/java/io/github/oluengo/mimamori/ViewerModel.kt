@@ -10,6 +10,7 @@ import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
+import io.github.oluengo.mimamori.nostr.unhex
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,13 +73,16 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
 
     fun cancel() {
         send(Pairing.CANCEL)
-        finish(ViewerState.Scan())
+        finish(initialState())
     }
 
     /** Links one more. */
     fun add() {
         _state.value = ViewerState.Scan()
     }
+
+    /** For a camera that does not know this phone, after restoring a copy. */
+    fun askAgain(camera: Peer) = connect(Nip19.nprofile(camera.pubkey.unhex(), camera.relay))
 
     val hasCameras get() = store.cameras.isNotEmpty()
 

@@ -5,7 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Base64
+import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
+import io.github.oluengo.mimamori.account.CameraInfo
+import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Recording
@@ -44,6 +47,8 @@ data class CameraStatus(
     val night: Night,
     /** It is using its night exposure right now. */
     val nightNow: Boolean,
+    /** Account that gets the alerts of this viewer, or empty; null if the camera is too old. */
+    val alerts: String?,
     val clips: Int,
     val bytes: Long,
     val battery: Int,
@@ -68,6 +73,7 @@ data class CameraStatus(
                 torch = json["torch"]?.jsonPrimitive?.content == "true",
                 night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,
                 nightNow = json["nightNow"]?.jsonPrimitive?.content == "true",
+                alerts = json["alerts"]?.jsonPrimitive?.content,
                 clips = value("clips").toInt(),
                 bytes = value("bytes").toLong(),
                 battery = value("battery").toInt(),
@@ -86,6 +92,10 @@ data class RemoteState(
     val status: CameraStatus? = null,
     val motion: Box? = null,
     val clips: List<Clip>? = null,
+    /** Only with full control. */
+    val people: List<Peer>? = null,
+    /** Whether the test alert went out. */
+    val alertSent: Boolean? = null,
     val pictures: Map<String, Bitmap> = emptyMap(),
     val download: Download? = null,
 )
@@ -115,6 +125,22 @@ class RemoteCamera(app: Application) {
     /** Each camera keeps its watched clips apart. */
     fun use(camera: String) {
         folder = File(cache, camera.take(16)).apply { mkdirs() }
+    }
+
+    fun alerts(account: String) {
+        _state.update { it.copy(alertSent = null) }
+        order("alerts", "to" to JsonPrimitive(account))
+    }
+
+    fun testAlert() {
+        _state.update { it.copy(alertSent = null) }
+        order("alert_test")
+    }
+
+    /** Gives this camera the settings and people of another one. The people have to be accepted there. */
+    fun copyFrom(info: CameraInfo) {
+        info.settings.forEach { (key, value) -> set(key, value) }
+        if (info.people.isNotEmpty()) order("people", "list" to People.toJson(info.people))
     }
 
     fun video(on: Boolean) {
@@ -240,6 +266,8 @@ class RemoteCamera(app: Application) {
                 "status" -> _state.update {
                     it.copy(status = CameraStatus.parse(json))
                 }
+                "people" -> _state.update { it.copy(people = People.parse(json["list"])) }
+                "alert" -> _state.update { it.copy(alertSent = json["sent"]?.jsonPrimitive?.content == "true") }
                 "motion" -> {
                     val sides = (json["box"] as? JsonArray)?.map { it.jsonPrimitive.float }
                     _state.update { it.copy(motion = sides?.let { s -> Box(s[0], s[1], s[2], s[3]) }) }

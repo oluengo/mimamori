@@ -1,7 +1,7 @@
 # Mimamori (beta)
 
 > [!WARNING]
-> **Mimamori is in beta.** There are no alerts yet: nothing tells you when the camera records. Things may break or change between versions, so do not rely on it for security.
+> **Mimamori is in beta.** Alerts depend on the camera phone having internet and on public relays. Things may break or change between versions, so do not rely on it for security.
 
 Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
 
@@ -17,7 +17,8 @@ Beta, in development.
 - [x] Choose a mode and link phones by QR, with approval on the camera
 - [x] Live view (WebRTC), with the camera phone's screen off
 - [x] Motion detection, clips and arm/pause from both sides
-- [ ] Alerts (NIP-17)
+- [x] Several cameras in one viewer
+- [x] Alerts (NIP-17) and encrypted backup, with a Nostr account
 
 ## Requirements
 
@@ -40,7 +41,7 @@ Each mode has its own Nostr key, created on the phone and encrypted with the And
 ## Sharing the camera
 
 1. In Tailscale's admin console, share the camera phone with the other person. They need Tailscale and an account of their own.
-2. On the camera, open "Viewers" and send them the code. They paste it in Mimamori, in Viewer mode.
+2. On the camera, open Settings, "People" and send them the code. They paste it in Mimamori, in Viewer mode.
 3. Approve them on the camera, checking the four digits, and choose what they can do. New viewers can only see the live view unless you allow more.
 
 The camera checks each order it receives, whatever the viewer's app shows. Sharing a phone in Tailscale lets that person reach everything that listens on it, not only Mimamori: that includes Citrine, unless you limit it in Tailscale's access rules.
@@ -57,7 +58,14 @@ Android does not let an app start using the camera in the background. To have th
 
 ## Updates
 
-Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. This is the only thing Mimamori asks the internet for, apart from your own relay.
+Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. Apart from this and your own relay, Mimamori only uses the internet if you enter with a Nostr account or send a zap.
+
+## Account, alerts and backup
+
+All optional, in the viewer's settings. Enter with [Amber](https://github.com/greenart7c3/Amber) (NIP-55) or a bunker (NIP-46): Mimamori never sees your private key.
+
+- **Alerts** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (or your read relays, or a few public ones). They say the camera's name and the time.
+- **Backup** is one app-data event (kind 30078, `mimamori-backup`) on your write relays, encrypted for yourself with NIP-44. It holds your linked cameras, their settings and their people. A password adds a second layer (PBKDF2-SHA256, 600,000 rounds, and AES-256-GCM); without it the copy cannot be recovered. On a new phone, the cameras still have to approve it.
 
 ## If Citrine only accepts some keys
 

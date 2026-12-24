@@ -35,7 +35,13 @@ class Event(
         ),
     )
 
+    fun signed(sig: String) = Event(id, pubkey, createdAt, kind, tags, content, sig)
+
     companion object {
+        /** For somebody else to sign. */
+        fun unsigned(pubkey: String, kind: Int, tags: List<List<String>>, content: String, createdAt: Long) =
+            Event(hash(pubkey, createdAt, kind, tags, content).hex(), pubkey, createdAt, kind, tags, content, "")
+
         fun create(
             privateKey: ByteArray,
             kind: Int,

@@ -112,7 +112,7 @@ class Relay(
 
     companion object {
         private const val SUBSCRIPTION = "mimamori"
-        private val client by lazy {
+        val client by lazy {
             OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
         }
     }

@@ -55,6 +55,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun start() {
         if (relay != null) return
+        _state.update { it.copy(viewers = store.viewers) }
         relay = Relay(
             url = "ws://127.0.0.1:$CITRINE_PORT",
             privateKey = privateKey,
@@ -121,7 +122,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun remove(viewer: Peer) = saveViewers(store.viewers.filter { it.pubkey != viewer.pubkey })
 
-    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer else it })
+    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer.copy(alerts = it.alerts) else it })
 
     private fun saveViewers(viewers: List<Peer>) {
         store.viewers = viewers
