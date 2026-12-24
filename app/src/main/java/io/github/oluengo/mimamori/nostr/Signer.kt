@@ -142,7 +142,7 @@ class Signer(private val context: Context) {
         val arguments = arrayOf(data, other, Nip19.npub(account.pubkey.unhex()))
         context.contentResolver.query(Uri.parse("content://${account.signer}.$operation"), arguments, null, null, null)?.use { row ->
             if (row.getColumnIndex("rejected") >= 0 || !row.moveToFirst()) return@use null
-            row.columnNames.mapNotNull { name -> row.getString(row.getColumnIndex(name))?.takeIf { it.isNotEmpty() }?.let { name to it } }.toMap()
+            row.columnNames.withIndex().mapNotNull { (index, name) -> row.getString(index)?.takeIf { it.isNotEmpty() }?.let { name to it } }.toMap()
         }
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 
