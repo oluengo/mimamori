@@ -11,6 +11,7 @@ import androidx.test.rule.GrantPermissionRule
 import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.LiveModel
+import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.hex
 import org.junit.After
@@ -145,5 +146,31 @@ class LiveOnDeviceTest {
         assertNotNull(reader.getFrameAtTime(1_000_000))
         reader.release()
         onMain { viewer.remote.close() }
+    }
+
+    @Test fun lowLightAndTorch() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("the service") { CameraService.state.value.relayUp }
+        }
+        lateinit var viewer: LiveModel
+        onMain { viewer = LiveModel(app).also { it.start(camera) } }
+        val remote = viewer.remote
+        waitFor("the controls") { viewer.state.value.live && remote.state.value.status != null }
+        onMain { remote.set("night", Night.ON.name) }
+        waitFor("the night exposure") { remote.state.value.status!!.nightNow }
+        Thread.sleep(5000)
+        waitFor("video in low light") { viewer.state.value.live }
+        if (remote.state.value.status!!.hasTorch) {
+            onMain { remote.torch(true) }
+            waitFor("the light") { remote.state.value.status!!.torch }
+            Thread.sleep(3000)
+            waitFor("video with the light") { viewer.state.value.live }
+            onMain { remote.torch(false) }
+            waitFor("the light to go off") { !remote.state.value.status!!.torch }
+        }
+        onMain { remote.set("night", Night.OFF.name) }
+        waitFor("the normal exposure") { !remote.state.value.status!!.nightNow }
+        onMain { remote.set("night", Night.AUTO.name) }
+        onMain { viewer.stop() }
     }
 }

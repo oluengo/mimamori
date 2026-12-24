@@ -116,4 +116,18 @@
     <string name="settings_offline">Conéctate a la cámara para cambiar sus ajustes.</string>
     <string name="this_phone">Este móvil</string>
     <string name="camera_home_note">Funciona con la pantalla apagada. La cámara solo se usa al vigilar, al grabar o mientras alguien mira.</string>
+    <string name="torch_on">Linterna</string>
+    <string name="torch_off">Apagar luz</string>
+    <string name="low_light">Poca luz</string>
+    <string name="automatic">Auto</string>
+    <string name="always">Siempre</string>
+    <string name="never">Nunca</string>
+    <string name="low_light_note">A oscuras, menos imágenes por segundo para captar más luz. Sin nada de luz hace falta la linterna.</string>
+    <string name="auto_update">Buscar actualizaciones</string>
+    <string name="version">Versión %1$s</string>
+    <string name="update_available">Ya está Mimamori %1$s</string>
+    <string name="update">Actualizar</string>
+    <string name="retry">Reintentar</string>
+    <string name="updating">Actualizando… %1$d %%</string>
+    <string name="update_failed">No se ha podido instalar la actualización.</string>
 </resources>

@@ -67,6 +67,7 @@ fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, mod
             }
             remote.status?.takeIf { remote.connected }?.let { StatusPill(it) }
         }
+        UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             when (tab) {
                 Tab.LIVE -> LiveTab(model, live, remote, choosingZone) { choosingZone = false }

@@ -36,6 +36,11 @@ data class CameraStatus(
     val lines: Int,
     val sensitivity: Int,
     val ignoredZone: Long,
+    val hasTorch: Boolean,
+    val torch: Boolean,
+    val night: Night,
+    /** It is using its night exposure right now. */
+    val nightNow: Boolean,
     val clips: Int,
     val bytes: Long,
     val battery: Int,
@@ -100,6 +105,8 @@ class RemoteCamera(app: Application) {
     }
 
     fun record(on: Boolean) = order("rec", "on" to JsonPrimitive(on))
+
+    fun torch(on: Boolean) = order("torch", "on" to JsonPrimitive(on))
 
     fun delete(clip: Clip) {
         close()
@@ -188,6 +195,11 @@ class RemoteCamera(app: Application) {
                             lines = value("lines").toInt(),
                             sensitivity = value("sens").toInt(),
                             ignoredZone = value("zone").toULong(16).toLong(),
+                            // Older cameras do not say.
+                            hasTorch = json["hasTorch"]?.jsonPrimitive?.content == "true",
+                            torch = json["torch"]?.jsonPrimitive?.content == "true",
+                            night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,
+                            nightNow = json["nightNow"]?.jsonPrimitive?.content == "true",
                             clips = value("clips").toInt(),
                             bytes = value("bytes").toLong(),
                             battery = value("battery").toInt(),

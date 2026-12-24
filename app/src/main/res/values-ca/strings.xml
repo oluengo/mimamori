@@ -116,4 +116,18 @@
     <string name="settings_offline">Connecta’t a la càmera per canviar-ne els ajustos.</string>
     <string name="this_phone">Aquest mòbil</string>
     <string name="camera_home_note">Funciona amb la pantalla apagada. La càmera només s’usa en vigilar, en gravar o mentre algú mira.</string>
+    <string name="torch_on">Llanterna</string>
+    <string name="torch_off">Apagar llum</string>
+    <string name="low_light">Poca llum</string>
+    <string name="automatic">Auto</string>
+    <string name="always">Sempre</string>
+    <string name="never">Mai</string>
+    <string name="low_light_note">A les fosques, menys imatges per segon per captar més llum. Sense gens de llum cal la llanterna.</string>
+    <string name="auto_update">Cercar actualitzacions</string>
+    <string name="version">Versió %1$s</string>
+    <string name="update_available">Ja hi ha Mimamori %1$s</string>
+    <string name="update">Actualitzar</string>
+    <string name="retry">Tornar-hi</string>
+    <string name="updating">Actualitzant… %1$d %%</string>
+    <string name="update_failed">No s’ha pogut instal·lar l’actualització.</string>
 </resources>

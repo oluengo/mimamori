@@ -87,7 +87,7 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                     }
                 }
             }
-            if (live.live) Tags(live, status?.takeIf { it.recording != Recording.NONE }?.recordingSince) else Problem(live)
+            if (live.live) Tags(live, status?.takeIf { it.recording != Recording.NONE }?.recordingSince, status?.nightNow == true) else Problem(live)
         }
         if (choosingZone && status != null) {
             Note(stringResource(R.string.zone_help))
@@ -96,7 +96,7 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                 MainButton(stringResource(R.string.done), Modifier.weight(1f), onZoneDone)
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val armed = status?.armed == true
                 val byHand = status?.byHand == true
                 Action(R.drawable.ic_shield, stringResource(if (armed) R.string.pause else R.string.watch), status != null) {
@@ -104,6 +104,11 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                 }
                 Action(R.drawable.ic_record, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null) {
                     model.remote.record(!byHand)
+                }
+                if (status?.hasTorch == true) {
+                    Action(R.drawable.ic_torch, stringResource(if (status.torch) R.string.torch_off else R.string.torch_on), true) {
+                        model.remote.torch(!status.torch)
+                    }
                 }
                 Action(R.drawable.ic_photo, stringResource(R.string.capture), live.live) {
                     renderer?.addFrameListener({ picture -> scope.launch { capture(context, picture) } }, 1f)
@@ -138,7 +143,7 @@ private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon
 }
 
 @Composable
-private fun BoxScope.Tags(live: LiveState, recordingSince: Long?) {
+private fun BoxScope.Tags(live: LiveState, recordingSince: Long?, night: Boolean) {
     Row(Modifier.align(Alignment.TopStart).padding(12.dp).tag(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(Color(0xFFEF4444), CircleShape))
         Text(stringResource(R.string.live_badge), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -157,7 +162,7 @@ private fun BoxScope.Tags(live: LiveState, recordingSince: Long?) {
             color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
         )
     }
-    val facts = listOfNotNull("${live.lines}p", live.delayMs?.let { "$it ms" }).joinToString(" · ")
+    val facts = listOfNotNull(if (night) stringResource(R.string.low_light) else null, "${live.lines}p", live.delayMs?.let { "$it ms" }).joinToString(" · ")
     Text(facts, Modifier.align(Alignment.BottomStart).padding(12.dp).tag(), color = Color.White, fontSize = 11.sp)
 }
 

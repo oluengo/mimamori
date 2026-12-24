@@ -151,6 +151,7 @@ private fun CameraHome(service: ServiceState, name: String, viewers: Int, onView
             IconButton({ dark = !dark }) { Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.dark_mode), tint = look.text) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            UpdateNotice()
             val status = when {
                 !service.running -> R.string.state_off
                 service.cameraError -> R.string.state_camera_error
@@ -168,6 +169,7 @@ private fun CameraHome(service: ServiceState, name: String, viewers: Int, onView
             val battery = if (phone.charging) R.string.battery_charging else R.string.battery_not_charging
             Fact(look, stringResource(R.string.battery), stringResource(battery, phone.level))
             Fact(look, stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
+            UpdateSwitch(look.text, look.muted, look.card, look.line)
             if (!phone.unrestricted) {
                 PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
                     @SuppressLint("BatteryLife")

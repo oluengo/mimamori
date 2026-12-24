@@ -23,6 +23,7 @@ import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +53,7 @@ class CameraService : Service() {
     private var relay: Relay? = null
     private var streamer: CameraStreamer? = null
     private var control: CameraControl? = null
+    private var triedUpdate = ""
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -86,6 +88,7 @@ class CameraService : Service() {
                 _state.update { it.copy(watching = watching, cameraError = error) }
             },
             onFrame = { control?.recorder?.onFrame(it) },
+            onNight = { control?.nightChanged(it) },
             onClosing = {
                 control?.recorder?.flush()
                 control?.recorder?.cameraClosed()
@@ -96,7 +99,7 @@ class CameraService : Service() {
             onLeft = { control?.detach(it) },
         ).also { this.streamer = it }
         _state.value = ServiceState(running = true)
-        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, ::showControl)
+        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::light, ::showControl)
         showControl()
         current = control
         relay = Relay(
@@ -109,10 +112,33 @@ class CameraService : Service() {
         ).also { it.open() }
         scope.launch {
             while (true) {
+                delay(60_000)
+                update()
+            }
+        }
+        scope.launch {
+            while (true) {
                 delay(2000)
                 streamer.tick(store.viewers.map { it.pubkey }.toSet())
                 control?.broadcast()
             }
+        }
+    }
+
+    /** Once a day; installs only if it will not cut anything and the camera can come back by itself. */
+    private suspend fun update() {
+        Updater.check(this, hours = 24)
+        val release = Updater.state.value.available ?: return
+        if (Updater.canInstallAlone(this) && Settings.canDrawOverlays(this)) {
+            val idle = _state.value.watching == 0 && !_state.value.recording
+            // After a failure, not again until the next version or by hand.
+            if (idle && triedUpdate != release.version) {
+                triedUpdate = release.version
+                Updater.install(this)
+            }
+        } else if (triedUpdate != release.version) {
+            triedUpdate = release.version
+            alert(this, UPDATE_ID, getString(R.string.update_available, release.version))
         }
     }
 
@@ -177,6 +203,7 @@ class CameraService : Service() {
     companion object {
         private const val RUNNING_ID = 1
         private const val ALERT_ID = 2
+        private const val UPDATE_ID = 3
         private const val RUNNING_CHANNEL = "camera"
         private const val ALERT_CHANNEL = "alerts"
 
@@ -194,16 +221,18 @@ class CameraService : Service() {
             context.stopService(Intent(context, CameraService::class.java))
         }
 
-        fun askToOpen(context: Context) {
+        fun askToOpen(context: Context) = alert(context, ALERT_ID, context.getString(R.string.notification_open))
+
+        private fun alert(context: Context, id: Int, text: String) {
             channel(context, ALERT_CHANNEL, R.string.channel_alerts, NotificationManager.IMPORTANCE_HIGH)
             val notification = NotificationCompat.Builder(context, ALERT_CHANNEL)
                 .setSmallIcon(R.drawable.ic_camera)
                 .setContentTitle(context.getString(R.string.app_name))
-                .setContentText(context.getString(R.string.notification_open))
+                .setContentText(text)
                 .setContentIntent(openApp(context))
                 .setAutoCancel(true)
                 .build()
-            context.getSystemService(NotificationManager::class.java).notify(ALERT_ID, notification)
+            context.getSystemService(NotificationManager::class.java).notify(id, notification)
         }
 
         private fun openApp(context: Context) = PendingIntent.getActivity(

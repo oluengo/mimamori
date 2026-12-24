@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.live.CameraControl
 import io.github.oluengo.mimamori.live.CameraStatus
+import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.live.RemoteCamera
 import io.github.oluengo.mimamori.live.RemoteState
 import kotlin.math.roundToInt
@@ -48,6 +49,7 @@ fun SettingsTab(camera: RemoteCamera, state: RemoteState, onChooseZone: () -> Un
         val status = state.status?.takeIf { state.connected }
         if (status == null) Note(stringResource(R.string.settings_offline)) else CameraSettings(camera, status, onChooseZone)
         Section(stringResource(R.string.this_phone)) {
+            UpdateSwitch()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlainButton(stringResource(R.string.unlink), Modifier.weight(1f), onUnlink)
                 PlainButton(stringResource(R.string.change_mode), Modifier.weight(1f), onChangeMode)
@@ -87,6 +89,18 @@ private fun CameraSettings(camera: RemoteCamera, status: CameraStatus, onChooseZ
             }
         }
         Note(stringResource(R.string.recording_note))
+        Text(stringResource(R.string.low_light), color = Palette.text, fontSize = 13.sp)
+        val choices = listOf(Night.AUTO to R.string.automatic, Night.ON to R.string.always, Night.OFF to R.string.never)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            choices.forEachIndexed { index, (night, label) ->
+                SegmentedButton(
+                    selected = status.night == night,
+                    onClick = { camera.set("night", night.name) },
+                    shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+                ) { Text(stringResource(label), maxLines = 1) }
+            }
+        }
+        Note(stringResource(R.string.low_light_note))
         Note(stringResource(R.string.cleaning_note))
     }
     Section(stringResource(R.string.mode_camera)) {

@@ -47,6 +47,10 @@ While keeping watch, the camera compares pictures on the phone itself and record
 
 Android does not let an app start using the camera in the background. To have the camera back after a restart without touching the phone, allow Mimamori to display over other apps: it is only used to open the app by itself.
 
+## Updates
+
+Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. This is the only thing Mimamori asks the internet for, apart from your own relay.
+
 ## If Citrine only accepts some keys
 
 Add the camera's npub to both lists in Citrine's access control settings: "Accept events signed by" and "Accept events that refer to". The app shows the npub when this is needed. Paste the npub, not the pairing code: Citrine 3.4.1 and earlier store an `nprofile` as is, and it never matches.

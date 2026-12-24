@@ -13,11 +13,11 @@ class MotionDetectorTest {
     private val random = Random(1)
 
     /** A gradient with camera noise, and a square at [x], [y] if given. */
-    private fun picture(x: Int = -1, y: Int = -1, side: Int = 24, light: Int = 0) = ByteArray(size * size) {
+    private fun picture(x: Int = -1, y: Int = -1, side: Int = 24, light: Int = 0, grain: Int = 6) = ByteArray(size * size) {
         val px = it % size
         val py = it / size
         val inside = x >= 0 && px in x until x + side && py in y until y + side
-        val value = (if (inside) 220 else 60 + px / 2) + light + (random.nextGaussian() * 6).toInt()
+        val value = (if (inside) 220 else 60 + px / 2) + light + (random.nextGaussian() * grain).toInt()
         value.coerceIn(0, 255).toByte()
     }
 
@@ -31,6 +31,13 @@ class MotionDetectorTest {
             val detector = MotionDetector()
             repeat(300) { assertNull("sensitivity $sensitivity", detector.see(picture(), sensitivity = sensitivity)) }
         }
+    }
+
+    @Test fun grainInTheDarkIsNotMovementButSomebodyIs() {
+        val detector = MotionDetector()
+        repeat(300) { assertNull(detector.see(picture(grain = 40))) }
+        detector.see(picture(32, 48, side = 40, grain = 40))
+        assertNotNull(detector.see(picture(32, 48, side = 40, grain = 40)))
     }
 
     @Test fun findsWhereSomethingMoves() {

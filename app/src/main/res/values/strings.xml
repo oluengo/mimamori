@@ -117,4 +117,18 @@
     <string name="settings_offline">Connect to the camera to change its settings.</string>
     <string name="this_phone">This phone</string>
     <string name="camera_home_note">Works with the screen off. The camera is only used while keeping watch, recording, or while someone is watching.</string>
+    <string name="torch_on">Light</string>
+    <string name="torch_off">Light off</string>
+    <string name="low_light">Low light</string>
+    <string name="automatic">Auto</string>
+    <string name="always">Always</string>
+    <string name="never">Never</string>
+    <string name="low_light_note">In the dark, fewer pictures per second to gather more light. In complete darkness it needs a light.</string>
+    <string name="auto_update">Look for updates</string>
+    <string name="version">Version %1$s</string>
+    <string name="update_available">Mimamori %1$s is available</string>
+    <string name="update">Update</string>
+    <string name="retry">Try again</string>
+    <string name="updating">Updating… %1$d%%</string>
+    <string name="update_failed">The update could not be installed.</string>
 </resources>

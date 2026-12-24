@@ -36,6 +36,7 @@ class CameraControl(
     private val scope: CoroutineScope,
     /** The camera has to stay open even if nobody watches, and in how many lines. */
     private val onNeed: (open: Boolean, lines: Int) -> Unit,
+    private val onLight: (torch: Boolean, night: Night) -> Unit,
     private val onChange: () -> Unit,
 ) {
     private val clips = ClipStore(context)
@@ -43,6 +44,9 @@ class CameraControl(
     private val transfers = mutableMapOf<String, Job>()
     private var recordingSince = 0L
     private var motion: Box? = null
+    private val hasTorch = PhoneCamera.hasTorch(context)
+    private var torch = false
+    private var nightNow = false
 
     var recording = Recording.NONE
         private set
@@ -66,6 +70,7 @@ class CameraControl(
         recorder.sensitivity = store.sensitivity
         recorder.ignored = store.ignoredZone
         recorder.arm(store.armed)
+        onLight(false, store.night)
         countClips()
         scope.launch {
             while (isActive) {
@@ -111,6 +116,8 @@ class CameraControl(
     fun detach(viewer: String) {
         transfers.remove(viewer)?.cancel()
         channels.remove(viewer)?.close()
+        // Nobody left to turn it off.
+        if (channels.isEmpty() && torch) setTorch(false)
     }
 
     fun receive(viewer: String, text: String) {
@@ -118,6 +125,7 @@ class CameraControl(
         fun text(key: String) = (order[key] as? JsonPrimitive)?.content.orEmpty()
         when (text("t")) {
             "set" -> set(order)
+            "torch" -> setTorch((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "rec" -> setByHand((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "thumb" -> clips.thumbnail(text("id"))?.let {
                 val picture = Base64.encodeToString(it, Base64.NO_WRAP)
@@ -147,8 +155,26 @@ class CameraControl(
             store.ignoredZone = it.toLong()
             recorder.ignored = store.ignoredZone
         }
+        value("night")?.content?.let { name -> Night.entries.find { it.name == name } }?.let {
+            store.night = it
+            onLight(torch, it)
+        }
         value("name")?.content?.trim()?.take(40)?.takeIf { it.isNotEmpty() }?.let { store.cameraName = it }
         need()
+        broadcast()
+    }
+
+    private fun setTorch(on: Boolean) {
+        torch = on && hasTorch
+        recorder.relearn()
+        onLight(torch, store.night)
+        broadcast()
+    }
+
+    fun nightChanged(on: Boolean) {
+        if (on == nightNow) return
+        nightNow = on
+        recorder.relearn()
         broadcast()
     }
 
@@ -204,6 +230,10 @@ class CameraControl(
             "lines" to JsonPrimitive(store.lines),
             "sens" to JsonPrimitive(store.sensitivity),
             "zone" to JsonPrimitive(store.ignoredZone.toULong().toString(16)),
+            "hasTorch" to JsonPrimitive(hasTorch),
+            "torch" to JsonPrimitive(torch),
+            "night" to JsonPrimitive(store.night.name),
+            "nightNow" to JsonPrimitive(nightNow),
             "clips" to JsonPrimitive(clipCount),
             "bytes" to JsonPrimitive(clipBytes),
             "battery" to JsonPrimitive(phone.level),

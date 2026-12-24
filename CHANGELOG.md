@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+Update both phones. Alerts are still to come.
+
+- Low light: when it gets dark, the camera takes fewer pictures per second and gathers more light. Automatic, always or never.
+- Turn the camera phone's light on and off from the viewer. It turns off by itself when nobody is watching.
+- Fewer false recordings caused by the grain of dark pictures.
+- Updates: the app looks for new versions in this repository, checks that they carry the same signature and installs them. The camera waits until it is neither recording nor being watched. You can turn it off.
+
 ## 0.3.0
 
 Update both phones. Alerts are still to come.

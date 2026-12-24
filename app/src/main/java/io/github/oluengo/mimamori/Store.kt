@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.unhex
@@ -57,6 +58,18 @@ class Store(context: Context) {
     var ignoredZone: Long
         get() = prefs.getLong("ignored_zone", 0)
         set(value) = prefs.edit().putLong("ignored_zone", value).apply()
+
+    var night: Night
+        get() = prefs.getString("night", null)?.let { name -> Night.entries.find { it.name == name } } ?: Night.AUTO
+        set(value) = prefs.edit().putString("night", value.name).apply()
+
+    var autoUpdate: Boolean
+        get() = prefs.getBoolean("auto_update", true)
+        set(value) = prefs.edit().putBoolean("auto_update", value).apply()
+
+    var updateCheckedAt: Long
+        get() = prefs.getLong("update_checked_at", 0)
+        set(value) = prefs.edit().putLong("update_checked_at", value).apply()
 
     var cameraName: String
         get() = prefs.getString("camera_name", null) ?: Build.MODEL

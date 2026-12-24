@@ -90,6 +90,11 @@ class Recorder(
         handler.post(::update)
     }
 
+    /** The picture is going to look different, though nothing moved. */
+    fun relearn() {
+        handler.post(::unsettle)
+    }
+
     /** Starts or prolongs a clip as if something had moved. */
     fun motion() {
         handler.post {

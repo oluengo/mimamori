@@ -1,0 +1,209 @@
+package io.github.oluengo.mimamori.update
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import androidx.core.content.IntentCompat
+import androidx.core.content.pm.PackageInfoCompat
+import io.github.oluengo.mimamori.BuildConfig
+import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.sha256
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+
+data class Release(val version: String, val url: String)
+
+data class UpdateState(
+    val available: Release? = null,
+    /** Percentage, while downloading or installing. */
+    val progress: Int? = null,
+    val failed: Boolean = false,
+    /** Android's confirmation, waiting for the user. */
+    val confirm: Intent? = null,
+)
+
+/** Finds the newest version among the repository's releases, betas included, and installs it. */
+object Updater {
+    private const val RELEASES = "https://api.github.com/repos/oluengo/mimamori/releases?per_page=10"
+    private const val HOUR = 60 * 60_000L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val client by lazy { OkHttpClient() }
+    private val _state = MutableStateFlow(UpdateState())
+    val state = _state.asStateFlow()
+
+    /** Asks GitHub, unless it did so less than [hours] ago or it is turned off. */
+    suspend fun check(context: Context, hours: Int) {
+        val store = Store(context)
+        // Test builds have another signature and could never be updated from the releases.
+        if (BuildConfig.DEBUG || !store.autoUpdate || _state.value.progress != null) return
+        val now = System.currentTimeMillis()
+        if (now - store.updateCheckedAt in 0 until hours * HOUR && _state.value.available == null) return
+        if (_state.value.available != null && now - store.updateCheckedAt in 0 until HOUR) return
+        try {
+            val text = withContext(Dispatchers.IO) {
+                client.newCall(Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").build()).execute().use {
+                    if (!it.isSuccessful) throw IOException("GitHub answered ${it.code}")
+                    it.body!!.string()
+                }
+            }
+            store.updateCheckedAt = now
+            _state.update { it.copy(available = newest(text, BuildConfig.VERSION_NAME)) }
+        } catch (e: Exception) {
+            Log.w("Mimamori", "Cannot look for updates", e)
+        }
+    }
+
+    fun turnedOff() {
+        _state.value = UpdateState()
+    }
+
+    /** Whether Android lets this app install its own updates. */
+    fun canInstall(context: Context) = context.packageManager.canRequestPackageInstalls()
+
+    /** From Android 12, an app may update itself without asking each time. */
+    fun canInstallAlone(context: Context) = Build.VERSION.SDK_INT >= 31 && canInstall(context)
+
+    fun install(context: Context) {
+        val release = _state.value.available ?: return
+        if (_state.value.progress != null) return
+        _state.update { it.copy(progress = 0, failed = false, confirm = null) }
+        val app = context.applicationContext
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val file = download(app, release)
+                    verify(app, file)
+                    commit(app, file)
+                }
+            } catch (e: Exception) {
+                Log.w("Mimamori", "Cannot update", e)
+                finished(false)
+            }
+        }
+    }
+
+    internal fun ask(intent: Intent) = _state.update { it.copy(confirm = intent) }
+
+    fun asked() = _state.update { it.copy(confirm = null) }
+
+    internal fun finished(success: Boolean) = _state.update { it.copy(progress = null, confirm = null, failed = !success) }
+
+    private fun download(context: Context, release: Release): File {
+        val folder = File(context.cacheDir, "updates").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val file = File(folder, "mimamori.apk")
+        client.newCall(Request.Builder().url(release.url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("download answered ${response.code}")
+            val body = response.body!!
+            val size = body.contentLength()
+            file.outputStream().use { out ->
+                val input = body.byteStream()
+                val piece = ByteArray(64 * 1024)
+                var received = 0L
+                while (true) {
+                    val length = input.read(piece)
+                    if (length < 0) break
+                    out.write(piece, 0, length)
+                    received += length
+                    if (size > 0) _state.update { it.copy(progress = (received * 100 / size).toInt()) }
+                }
+                if (size in 0 until Long.MAX_VALUE && received != size) throw IOException("incomplete download")
+            }
+        }
+        return file
+    }
+
+    /** Android checks the signature again when installing; this fails earlier and more clearly. */
+    private fun verify(context: Context, file: File) {
+        val packages = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        val update = packages.getPackageArchiveInfo(file.path, flags) ?: throw IOException("not an app")
+        val own = packages.getPackageInfo(context.packageName, flags)
+        if (update.packageName != context.packageName) throw SecurityException("another app: ${update.packageName}")
+        if (PackageInfoCompat.getLongVersionCode(update) <= PackageInfoCompat.getLongVersionCode(own)) throw IOException("not newer")
+        if (signers(update).isEmpty() || signers(update) != signers(own)) throw SecurityException("signed with another key")
+    }
+
+    private fun signers(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") info.signatures
+        return signatures.orEmpty().map { sha256(it.toByteArray()).hex() }.toSet()
+    }
+
+    private fun commit(context: Context, file: File) {
+        val installer = context.packageManager.packageInstaller
+        val parameters = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        parameters.setAppPackageName(context.packageName)
+        if (Build.VERSION.SDK_INT >= 31) parameters.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = installer.createSession(parameters)
+        installer.openSession(id).use { session ->
+            session.openWrite("mimamori", 0, file.length()).use { out ->
+                file.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val answer = Intent(context, UpdateReceiver::class.java)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+            session.commit(PendingIntent.getBroadcast(context, id, answer, flags).intentSender)
+        }
+    }
+
+    /** The highest version above [current] with an APK, in GitHub's list of releases. */
+    fun newest(json: String, current: String): Release? = Json.parseToJsonElement(json).jsonArray.mapNotNull { element ->
+        val release = element.jsonObject
+        val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix("v")
+        val url = release["assets"]?.jsonArray?.map { it.jsonObject.getValue("browser_download_url").jsonPrimitive.content }
+            ?.firstOrNull { it.startsWith("https://github.com/oluengo/mimamori/") && it.endsWith("/mimamori-$version.apk") }
+        val isDraft = release["draft"]?.jsonPrimitive?.content == "true"
+        if (url == null || isDraft || number(version) == null) null else Release(version, url)
+    }.filter { compare(it.version, current) > 0 }.maxWithOrNull { a, b -> compare(a.version, b.version) }
+
+    private fun number(version: String): List<Int>? = version.split(".").map { it.toIntOrNull() ?: return null }
+
+    private fun compare(a: String, b: String): Int {
+        val left = number(a) ?: return -1
+        val right = number(b) ?: return 1
+        for (i in 0 until maxOf(left.size, right.size)) {
+            val difference = left.getOrElse(i) { 0 }.compareTo(right.getOrElse(i) { 0 })
+            if (difference != 0) return difference
+        }
+        return 0
+    }
+}
+
+/** Android's answers while it installs an update. */
+class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let(Updater::ask) ?: Updater.finished(false)
+            PackageInstaller.STATUS_SUCCESS -> Updater.finished(true)
+            else -> {
+                Log.w("Mimamori", "Update refused: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+                Updater.finished(false)
+            }
+        }
+    }
+}

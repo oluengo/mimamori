@@ -37,7 +37,9 @@ class MotionDetector {
         val differences = FloatArray(cells.size) { cells[it] - past[it] }
         val shift = differences.sortedArray()[cells.size / 2]
         val level = (sensitivity.coerceIn(1, 10) - 1) / 9f
-        val threshold = 36f - 28f * level
+        // In the dark the picture is full of grain: what most of it does is not movement.
+        val grain = FloatArray(cells.size) { abs(differences[it] - shift) }.sortedArray()[cells.size / 2] * 1.48f
+        val threshold = maxOf(36f - 28f * level, 5f * grain)
         val needed = (40f * (3f / 40f).pow(level)).roundToInt()
 
         var changed = 0

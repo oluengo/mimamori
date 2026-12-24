@@ -4,8 +4,6 @@ import android.content.Context
 import android.os.SystemClock
 import io.github.oluengo.mimamori.Pairing
 import io.github.oluengo.mimamori.clips.Recorder
-import org.webrtc.Camera2Enumerator
-import org.webrtc.CameraVideoCapturer
 import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
 import org.webrtc.EglBase
@@ -28,6 +26,8 @@ class CameraStreamer(
     private val onChange: (watching: Int, cameraError: Boolean) -> Unit,
     /** Every frame, on the camera thread. */
     private val onFrame: (VideoFrame) -> Unit,
+    /** Whether it uses its night exposure. */
+    private val onNight: (Boolean) -> Unit,
     /** Before the camera closes, once no more frames come. */
     private val onClosing: () -> Unit,
     private val onControl: (viewer: String, ControlChannel) -> Unit,
@@ -50,7 +50,9 @@ class CameraStreamer(
     private val track = factory.createVideoTrack("camera", source)
     private val sessions = mutableMapOf<String, Session>()
     private val ended = ArrayDeque<String>()
-    private var capturer: CameraVideoCapturer? = null
+    private var camera: PhoneCamera? = null
+    private var torch = false
+    private var night = Night.AUTO
     private var helper: SurfaceTextureHelper? = null
     private var cameraError = false
     private var keepOpen = false
@@ -62,11 +64,17 @@ class CameraStreamer(
         keepOpen = open
         this.lines = lines
         if (changed) {
-            capturer?.let { if (!cameraError) it.changeCaptureFormat(width(), lines, FPS) }
+            closeCamera()
             sessions.values.forEach(::limit)
         }
-        if (!isNeeded()) closeCamera() else if (capturer == null) openCamera()
+        if (!isNeeded()) closeCamera() else if (camera == null) openCamera()
         report()
+    }
+
+    fun light(torch: Boolean, night: Night) {
+        this.torch = torch
+        this.night = night
+        camera?.light(torch, night)
     }
 
     fun start(viewer: String, nonce: String) {
@@ -84,7 +92,7 @@ class CameraStreamer(
         val connection = factory.createPeerConnection(WebRtc.configuration(), observer(session)) ?: return
         session.connection = connection
         sessions[viewer] = session
-        if (capturer == null) openCamera()
+        if (camera == null) openCamera()
         session.sender = connection.addTransceiver(
             track,
             RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY),
@@ -198,24 +206,33 @@ class CameraStreamer(
 
     private fun openCamera() {
         cameraError = false
-        runCatching {
-            val enumerator = Camera2Enumerator(context)
-            val name = enumerator.deviceNames.firstOrNull(enumerator::isBackFacing) ?: enumerator.deviceNames.first()
-            val texture = SurfaceTextureHelper.create("camera", egl.eglBaseContext).also { helper = it }
-            capturer = enumerator.createCapturer(name, cameraEvents).also {
-                it.initialize(texture, context, frames)
-                it.startCapture(width(), lines, FPS)
-            }
-        }.onFailure { failed() }
+        var texture: SurfaceTextureHelper? = null
+        try {
+            texture = SurfaceTextureHelper.create("camera", egl.eglBaseContext)
+            var opening: PhoneCamera? = null
+            opening = PhoneCamera(
+                context, texture, frames, width(), lines, FPS,
+                onFailure = { WebRtc.onMain { if (camera != null && camera === opening) failed() } },
+                onNight = { on -> WebRtc.onMain { if (camera === opening) onNight(on) } },
+            )
+            opening.light(torch, night)
+            opening.start()
+            camera = opening
+            helper = texture
+        } catch (e: Exception) {
+            android.util.Log.w("Mimamori", "Cannot open the camera", e)
+            texture?.dispose()
+            failed()
+        }
     }
 
     private fun closeCamera() {
-        capturer?.let {
-            runCatching { it.stopCapture() }
+        camera?.stop()
+        if (camera != null) {
             onClosing()
-            it.dispose()
+            onNight(false)
         }
-        capturer = null
+        camera = null
         helper?.dispose()
         helper = null
         cameraError = false
@@ -235,15 +252,6 @@ class CameraStreamer(
             onFrame(frame)
             video.onFrameCaptured(frame)
         }
-    }
-
-    private val cameraEvents = object : CameraVideoCapturer.CameraEventsHandler {
-        override fun onCameraError(error: String?) = WebRtc.onMain { if (capturer != null) failed() }
-        override fun onCameraDisconnected() = WebRtc.onMain { if (capturer != null) failed() }
-        override fun onCameraFreezed(error: String?) = WebRtc.onMain { if (capturer != null) failed() }
-        override fun onCameraOpening(name: String?) = Unit
-        override fun onFirstFrameAvailable() = Unit
-        override fun onCameraClosed() = Unit
     }
 
     private companion object {
