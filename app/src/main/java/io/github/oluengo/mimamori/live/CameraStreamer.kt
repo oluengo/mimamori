@@ -3,17 +3,22 @@ package io.github.oluengo.mimamori.live
 import android.content.Context
 import android.os.SystemClock
 import io.github.oluengo.mimamori.Pairing
+import io.github.oluengo.mimamori.clips.Recorder
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
+import org.webrtc.CapturerObserver
+import org.webrtc.DataChannel
 import org.webrtc.EglBase
 import org.webrtc.PeerConnection
 import org.webrtc.RtpParameters
+import org.webrtc.RtpSender
 import org.webrtc.RtpTransceiver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoFrame
 
 /**
- * Sends the camera to each approved viewer. The camera is only open while somebody watches.
+ * Sends the camera to each approved viewer. The camera is open while somebody watches or it keeps watch.
  * Use it from the main thread; call [tick] every couple of seconds.
  */
 class CameraStreamer(
@@ -21,16 +26,25 @@ class CameraStreamer(
     /** Viewer, session, message type, data. */
     private val send: (String, String, String, String) -> Unit,
     private val onChange: (watching: Int, cameraError: Boolean) -> Unit,
+    /** Every frame, on the camera thread. */
+    private val onFrame: (VideoFrame) -> Unit,
+    /** Before the camera closes, once no more frames come. */
+    private val onClosing: () -> Unit,
+    private val onControl: (viewer: String, ControlChannel) -> Unit,
+    private val onControlOpen: (viewer: String) -> Unit,
+    private val onOrder: (viewer: String, String) -> Unit,
+    private val onLeft: (viewer: String) -> Unit,
 ) {
     private class Session(val viewer: String, val nonce: String) {
         var connection: PeerConnection? = null
+        var sender: RtpSender? = null
         var offer: String? = null
         var answered = false
         var connected = false
         var since = SystemClock.elapsedRealtime()
     }
 
-    private val egl = EglBase.create()
+    val egl: EglBase = EglBase.create()
     private val factory = WebRtc.factory(context, egl)
     private val source = factory.createVideoSource(false)
     private val track = factory.createVideoTrack("camera", source)
@@ -39,6 +53,21 @@ class CameraStreamer(
     private var capturer: CameraVideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
     private var cameraError = false
+    private var keepOpen = false
+    private var lines = 720
+
+    /** [open]: also while nobody watches. */
+    fun need(open: Boolean, lines: Int) {
+        val changed = lines != this.lines
+        keepOpen = open
+        this.lines = lines
+        if (changed) {
+            capturer?.let { if (!cameraError) it.changeCaptureFormat(width(), lines, FPS) }
+            sessions.values.forEach(::limit)
+        }
+        if (!isNeeded()) closeCamera() else if (capturer == null) openCamera()
+        report()
+    }
 
     fun start(viewer: String, nonce: String) {
         if (nonce in ended) return
@@ -56,14 +85,17 @@ class CameraStreamer(
         session.connection = connection
         sessions[viewer] = session
         if (capturer == null) openCamera()
-        val sender = connection.addTransceiver(
+        session.sender = connection.addTransceiver(
             track,
             RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY),
         ).sender
-        sender.parameters = sender.parameters.apply {
-            encodings.forEach { it.maxBitrateBps = MAX_BITRATE }
-            // On a slow connection, fewer frames rather than a blurry picture.
-            degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+        limit(session)
+        connection.createDataChannel("control", DataChannel.Init())?.let { channel ->
+            fun ifCurrent(action: () -> Unit) = WebRtc.onMain { if (session.isCurrent()) action() }
+            onControl(
+                viewer,
+                ControlChannel(channel, { ifCurrent { onControlOpen(viewer) } }, { ifCurrent { onOrder(viewer, it) } }, {}),
+            )
         }
         connection.createOffer(
             SdpResult(onCreated = { if (session.isCurrent()) connection.setLocalDescription(SdpResult(), it) }),
@@ -88,15 +120,21 @@ class CameraStreamer(
         sessions.values.toList()
             .filter { it.viewer !in allowed || (!it.connected && now - it.since > TIMEOUT) }
             .forEach(::end)
-        if (cameraError && sessions.isNotEmpty()) {
+        if (cameraError && isNeeded()) {
             closeCamera()
             openCamera()
         }
     }
 
-    fun release() {
+    /** Hangs up and closes the camera. */
+    fun stopAll() {
+        keepOpen = false
         sessions.values.toList().forEach(::end)
         closeCamera()
+    }
+
+    /** After [stopAll], and once nothing uses its frames. */
+    fun release() {
         track.dispose()
         source.dispose()
         factory.dispose()
@@ -109,10 +147,24 @@ class CameraStreamer(
         sessions.remove(session.viewer)
         ended += session.nonce
         if (ended.size > 50) ended.removeFirst()
+        onLeft(session.viewer)
         session.connection?.dispose()
         session.connection = null
-        if (sessions.isEmpty()) closeCamera()
+        if (!isNeeded()) closeCamera()
         report()
+    }
+
+    private fun isNeeded() = keepOpen || sessions.isNotEmpty()
+
+    private fun width() = if (lines == 480) 640 else lines * 16 / 9
+
+    private fun limit(session: Session) {
+        val sender = session.sender ?: return
+        sender.parameters = sender.parameters.apply {
+            encodings.forEach { it.maxBitrateBps = Recorder.bitrate(lines) }
+            // On a slow connection, fewer frames rather than a blurry picture.
+            degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+        }
     }
 
     private fun report() = onChange(sessions.values.count { it.connected }, cameraError)
@@ -151,8 +203,8 @@ class CameraStreamer(
             val name = enumerator.deviceNames.firstOrNull(enumerator::isBackFacing) ?: enumerator.deviceNames.first()
             val texture = SurfaceTextureHelper.create("camera", egl.eglBaseContext).also { helper = it }
             capturer = enumerator.createCapturer(name, cameraEvents).also {
-                it.initialize(texture, context, source.capturerObserver)
-                it.startCapture(WIDTH, HEIGHT, FPS)
+                it.initialize(texture, context, frames)
+                it.startCapture(width(), lines, FPS)
             }
         }.onFailure { failed() }
     }
@@ -160,6 +212,7 @@ class CameraStreamer(
     private fun closeCamera() {
         capturer?.let {
             runCatching { it.stopCapture() }
+            onClosing()
             it.dispose()
         }
         capturer = null
@@ -173,6 +226,17 @@ class CameraStreamer(
         report()
     }
 
+    private val frames = object : CapturerObserver {
+        private val video = source.capturerObserver
+        override fun onCapturerStarted(success: Boolean) = video.onCapturerStarted(success)
+        override fun onCapturerStopped() = video.onCapturerStopped()
+        override fun onFrameCaptured(frame: VideoFrame) {
+            // Recordings do not depend on how well the video reaches the viewers.
+            onFrame(frame)
+            video.onFrameCaptured(frame)
+        }
+    }
+
     private val cameraEvents = object : CameraVideoCapturer.CameraEventsHandler {
         override fun onCameraError(error: String?) = WebRtc.onMain { if (capturer != null) failed() }
         override fun onCameraDisconnected() = WebRtc.onMain { if (capturer != null) failed() }
@@ -183,10 +247,7 @@ class CameraStreamer(
     }
 
     private companion object {
-        const val WIDTH = 1280
-        const val HEIGHT = 720
         const val FPS = 15
-        const val MAX_BITRATE = 2_500_000
         const val MAX_VIEWERS = 4
         const val TIMEOUT = 20_000L
     }

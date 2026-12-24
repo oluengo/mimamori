@@ -36,6 +36,10 @@ import io.github.oluengo.mimamori.isNotAllowed
 fun refusedText(reason: String): String =
     if (isNotAllowed(reason)) stringResource(R.string.viewer_not_allowed) else stringResource(R.string.relay_refused, reason)
 
+/** 18.4 MB, in the phone's language. */
+@Composable
+fun sizeText(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes)
+
 object Palette {
     val background = Color(0xFFF6F6F4)
     val text = Color(0xFF1C1C1A)

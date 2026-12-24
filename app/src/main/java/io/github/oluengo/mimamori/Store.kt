@@ -1,6 +1,7 @@
 package io.github.oluengo.mimamori
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.github.oluengo.mimamori.nostr.Keys
@@ -36,6 +37,30 @@ class Store(context: Context) {
     var cameraOn: Boolean
         get() = prefs.getBoolean("camera_on", true)
         set(value) = prefs.edit().putBoolean("camera_on", value).apply()
+
+    /** Keeping watch: records when something moves. */
+    var armed: Boolean
+        get() = prefs.getBoolean("armed", false)
+        set(value) = prefs.edit().putBoolean("armed", value).apply()
+
+    /** 480, 720 or 1080. */
+    var lines: Int
+        get() = prefs.getInt("lines", 720)
+        set(value) = prefs.edit().putInt("lines", value).apply()
+
+    /** From 1 to 10. */
+    var sensitivity: Int
+        get() = prefs.getInt("sensitivity", 6)
+        set(value) = prefs.edit().putInt("sensitivity", value).apply()
+
+    /** Squares of an 8 x 8 grid where movement does not count, one bit each. */
+    var ignoredZone: Long
+        get() = prefs.getLong("ignored_zone", 0)
+        set(value) = prefs.edit().putLong("ignored_zone", value).apply()
+
+    var cameraName: String
+        get() = prefs.getString("camera_name", null) ?: Build.MODEL
+        set(value) = prefs.edit().putString("camera_name", value).apply()
 
     /** Viewers approved by this camera. */
     var viewers: List<Peer>

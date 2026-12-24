@@ -2,15 +2,21 @@ package io.github.oluengo.mimamori
 
 import android.Manifest
 import android.app.Application
+import android.media.MediaMetadataRetriever
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import io.github.oluengo.mimamori.clips.Clip
+import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.hex
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +47,9 @@ class LiveOnDeviceTest {
         store.mode = Mode.CAMERA
         store.cameraOn = true
         store.cameras = emptyList()
+        store.armed = false
+        store.lines = 720
+        store.ignoredZone = 0
         store.viewers = listOf(Peer(viewerKey, "Viewer"))
     }
 
@@ -70,5 +79,71 @@ class LiveOnDeviceTest {
         store.viewers = emptyList()
         waitFor("the removed viewer to be cut off") { viewer.state.value.denied }
         onMain { viewer.stop() }
+    }
+
+    @Test fun recordsAndSendsClips() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("the service") { CameraService.state.value.relayUp }
+        }
+        lateinit var viewer: LiveModel
+        onMain { viewer = LiveModel(app).also { it.start(camera) } }
+        val remote = viewer.remote
+        waitFor("the controls") { viewer.state.value.live && remote.state.value.status != null && remote.state.value.clips != null }
+        val before = remote.state.value.clips!!.map { it.id }.toSet()
+        fun fresh() = remote.state.value.clips!!.filter { it.id !in before }
+
+        // By hand, at another resolution.
+        onMain { remote.set("lines", 480) }
+        waitFor("480p") { viewer.state.value.lines == 480 && remote.state.value.status!!.lines == 480 }
+        onMain { remote.record(true) }
+        waitFor("the recording") { remote.state.value.status!!.recording == Recording.BY_HAND }
+        Thread.sleep(4000)
+        onMain { remote.record(false) }
+        waitFor("the clip") { fresh().size == 1 }
+        check(fresh().single(), viewer, byHand = true, lines = 480, atLeastMs = 2500)
+
+        // Movement, with the viewer gone: from before it to 15 seconds after.
+        onMain {
+            remote.set("lines", 720)
+            remote.set("sens", 1)
+            remote.set("armed", true)
+        }
+        waitFor("keeping watch") { CameraService.state.value.armed && viewer.state.value.lines == 720 }
+        onMain { viewer.stop() }
+        Thread.sleep(9000)
+        onMain { CameraService.current!!.recorder.motion() }
+        waitFor("the camera to record") { CameraService.state.value.recording }
+        waitFor("the camera to finish") { !CameraService.state.value.recording }
+        onMain { viewer.start(camera) }
+        waitFor("the motion clip") { remote.state.value.connected && fresh().size >= 2 }
+        check(fresh().first { !it.byHand }, viewer, byHand = false, lines = 720, atLeastMs = 18_000)
+
+        onMain { remote.picture(fresh().first().id) }
+        waitFor("the thumbnail") { remote.state.value.pictures.isNotEmpty() }
+        onMain { remote.set("armed", false) }
+        waitFor("the pause") { !CameraService.state.value.armed }
+        fresh().forEach { clip -> onMain { remote.delete(clip) } }
+        waitFor("the clips to be deleted") { fresh().isEmpty() }
+        onMain { viewer.stop() }
+        waitFor("the camera to rest") { CameraService.state.value.watching == 0 }
+    }
+
+    /** Brings the clip and checks that it is a proper video. */
+    private fun check(clip: Clip, viewer: LiveModel, byHand: Boolean, lines: Int, atLeastMs: Long) {
+        assertEquals(byHand, clip.byHand)
+        onMain { viewer.remote.open(clip) }
+        waitFor("the clip to arrive") { viewer.remote.state.value.download?.file != null }
+        val file = viewer.remote.state.value.download!!.file!!
+        assertEquals(clip.size, file.length())
+        val reader = MediaMetadataRetriever()
+        reader.setDataSource(file.path)
+        fun read(key: Int) = reader.extractMetadata(key)!!.toInt()
+        val shortSide = minOf(read(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH), read(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+        assertEquals(lines, shortSide)
+        val duration = read(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        assertTrue("$duration ms", duration >= atLeastMs)
+        assertNotNull(reader.getFrameAtTime(1_000_000))
+        reader.release()
+        onMain { viewer.remote.close() }
     }
 }

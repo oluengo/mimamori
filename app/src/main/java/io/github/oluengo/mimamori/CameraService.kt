@@ -16,6 +16,8 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.oluengo.mimamori.clips.Recording
+import io.github.oluengo.mimamori.live.CameraControl
 import io.github.oluengo.mimamori.live.CameraStreamer
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
@@ -36,6 +38,10 @@ data class ServiceState(
     val relayUp: Boolean = false,
     val watching: Int = 0,
     val cameraError: Boolean = false,
+    val armed: Boolean = false,
+    val recording: Boolean = false,
+    val clips: Int = 0,
+    val clipBytes: Long = 0,
 )
 
 /** Keeps the camera reachable with the screen off, and answers the approved viewers. */
@@ -45,6 +51,7 @@ class CameraService : Service() {
     private val privateKey by lazy { store.privateKey(Mode.CAMERA) }
     private var relay: Relay? = null
     private var streamer: CameraStreamer? = null
+    private var control: CameraControl? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -69,12 +76,29 @@ class CameraService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mimamori:camera")
             .also { @Suppress("WakelockTimeout") it.acquire() }
-        val streamer = CameraStreamer(applicationContext, ::send) { watching, error ->
-            if (watching != _state.value.watching) {
-                getSystemService(NotificationManager::class.java).notify(RUNNING_ID, runningNotification(watching))
-            }
-            _state.update { it.copy(watching = watching, cameraError = error) }
-        }.also { this.streamer = it }
+        val streamer = CameraStreamer(
+            applicationContext,
+            send = ::send,
+            onChange = { watching, error ->
+                if (watching != _state.value.watching) {
+                    getSystemService(NotificationManager::class.java).notify(RUNNING_ID, runningNotification(watching))
+                }
+                _state.update { it.copy(watching = watching, cameraError = error) }
+            },
+            onFrame = { control?.recorder?.onFrame(it) },
+            onClosing = {
+                control?.recorder?.flush()
+                control?.recorder?.cameraClosed()
+            },
+            onControl = { viewer, channel -> control?.attach(viewer, channel) ?: channel.close() },
+            onControlOpen = { control?.opened(it) },
+            onOrder = { viewer, order -> control?.receive(viewer, order) },
+            onLeft = { control?.detach(it) },
+        ).also { this.streamer = it }
+        _state.value = ServiceState(running = true)
+        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, ::showControl)
+        showControl()
+        current = control
         relay = Relay(
             url = "ws://127.0.0.1:$CITRINE_PORT",
             privateKey = privateKey,
@@ -83,12 +107,24 @@ class CameraService : Service() {
             onResult = { _, _, _ -> },
             onEvent = ::receive,
         ).also { it.open() }
-        _state.value = ServiceState(running = true)
         scope.launch {
             while (true) {
                 delay(2000)
                 streamer.tick(store.viewers.map { it.pubkey }.toSet())
+                control?.broadcast()
             }
+        }
+    }
+
+    private fun showControl() {
+        val control = control ?: return
+        _state.update {
+            it.copy(
+                armed = store.armed,
+                recording = control.recording != Recording.NONE,
+                clips = control.clipCount,
+                clipBytes = control.clipBytes,
+            )
         }
     }
 
@@ -112,8 +148,15 @@ class CameraService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        current = null
+        // The camera closes first and lets the current clip finish.
+        val streamer = streamer
+        val control = control
+        this.streamer = null
+        streamer?.stopAll()
+        control?.release()
+        this.control = null
         streamer?.release()
-        streamer = null
         relay?.close()
         relay = null
         wakeLock?.release()
@@ -139,6 +182,10 @@ class CameraService : Service() {
 
         private val _state = MutableStateFlow(ServiceState())
         val state = _state.asStateFlow()
+
+        /** Null while the service is stopped. */
+        var current: CameraControl? = null
+            private set
 
         /** Only with the app on screen and the camera permission granted. */
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, CameraService::class.java))

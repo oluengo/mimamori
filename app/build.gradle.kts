@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.oluengo.mimamori"
         minSdk = 26
         targetSdk = 35
-        versionCode = 201
-        versionName = "0.2.1"
+        versionCode = 300
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

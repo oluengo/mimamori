@@ -4,12 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.BatteryManager
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -54,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.mimamori.CameraService
+import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.ServiceState
 import io.github.oluengo.mimamori.Store
@@ -98,6 +96,7 @@ fun CameraRoot(onChangeMode: () -> Unit) {
     } else {
         CameraHome(
             service = service,
+            name = store.cameraName,
             viewers = store.viewers.size,
             onViewers = { linking = true },
             onToggle = {
@@ -123,7 +122,7 @@ private class Look(dark: Boolean) {
 }
 
 @Composable
-private fun CameraHome(service: ServiceState, viewers: Int, onViewers: () -> Unit, onToggle: () -> Unit, onChangeMode: () -> Unit) {
+private fun CameraHome(service: ServiceState, name: String, viewers: Int, onViewers: () -> Unit, onToggle: () -> Unit, onChangeMode: () -> Unit) {
     val context = LocalContext.current
     var dark by rememberSaveable { mutableStateOf(false) }
     val look = Look(dark)
@@ -145,7 +144,7 @@ private fun CameraHome(service: ServiceState, viewers: Int, onViewers: () -> Uni
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.mode_camera) + " · " + Build.MODEL,
+                stringResource(R.string.mode_camera) + " · " + name,
                 Modifier.weight(1f).semantics { heading() },
                 color = look.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
             )
@@ -155,12 +154,15 @@ private fun CameraHome(service: ServiceState, viewers: Int, onViewers: () -> Uni
             val status = when {
                 !service.running -> R.string.state_off
                 service.cameraError -> R.string.state_camera_error
+                service.recording -> R.string.state_recording
+                service.armed -> R.string.state_armed
                 service.watching > 0 -> R.string.state_live
                 else -> R.string.state_ready
             }
             Fact(look, stringResource(R.string.state), stringResource(status))
             if (service.running) {
                 Fact(look, stringResource(R.string.watching_now), service.watching.toString())
+                Fact(look, stringResource(R.string.clips), "${service.clips} · ${sizeText(service.clipBytes)}")
                 Fact(look, stringResource(R.string.citrine_relay), stringResource(if (service.relayUp) R.string.relay_on else R.string.relay_off))
             }
             val battery = if (phone.charging) R.string.battery_charging else R.string.battery_not_charging
@@ -183,9 +185,18 @@ private fun CameraHome(service: ServiceState, viewers: Int, onViewers: () -> Uni
         Text(stringResource(R.string.camera_home_note), color = look.muted, fontSize = 12.sp, lineHeight = 17.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PlainButton(stringResource(R.string.viewers_button, viewers), Modifier.weight(1f), onViewers)
-            MainButton(stringResource(if (service.running) R.string.stop_camera else R.string.start_camera), Modifier.weight(1f), onToggle)
+            if (service.running) {
+                MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.weight(1f)) {
+                    CameraService.current?.setArmed(!service.armed)
+                }
+            } else {
+                MainButton(stringResource(R.string.start_camera), Modifier.weight(1f), onToggle)
+            }
         }
-        LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), look.muted, onChangeMode)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LinkButton(stringResource(R.string.change_mode), Modifier.weight(1f), look.muted, onChangeMode)
+            if (service.running) LinkButton(stringResource(R.string.stop_camera), Modifier.weight(1f), look.muted, onToggle)
+        }
     }
 }
 
@@ -196,22 +207,6 @@ private fun Fact(look: Look, name: String, value: String) = Surface(
     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         Text(name, color = look.muted, fontSize = 14.sp)
         Text(value, Modifier.weight(1f), color = look.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-    }
-}
-
-private class PhoneState(val level: Int, val charging: Boolean, val temperature: Float, val unrestricted: Boolean, val canAutostart: Boolean) {
-    companion object {
-        fun read(context: Context): PhoneState {
-            val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            fun value(key: String) = battery?.getIntExtra(key, 0) ?: 0
-            return PhoneState(
-                level = value(BatteryManager.EXTRA_LEVEL) * 100 / value(BatteryManager.EXTRA_SCALE).coerceAtLeast(1),
-                charging = value(BatteryManager.EXTRA_PLUGGED) != 0,
-                temperature = value(BatteryManager.EXTRA_TEMPERATURE) / 10f,
-                unrestricted = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
-                canAutostart = Settings.canDrawOverlays(context),
-            )
-        }
     }
 }
 

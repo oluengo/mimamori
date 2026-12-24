@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+Update both phones. Alerts are still to come.
+
+- Keep watch or pause, from either phone. When something moves, the camera records a clip from 5 seconds before to 15 seconds after.
+- Record by hand and save a capture of the live view.
+- Clips: see, save and delete the camera's recordings from the viewer. They go straight from phone to phone.
+- Settings from the viewer: resolution (480p, 720p or 1080p), sensitivity, the part of the picture that counts and the camera's name.
+- Clips are kept in Movies/Mimamori on the camera, and deleted after 7 days or above 10 GB.
+
 ## 0.2.1
 
 Update both phones.

@@ -1,7 +1,6 @@
 package io.github.oluengo.mimamori
 
 import android.app.Application
-import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.oluengo.mimamori.nostr.Event
@@ -148,7 +147,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reply(viewer: String, nonce: String, type: String) {
-        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL)))
+        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, store.cameraName)))
     }
 
     override fun onCleared() = stop()

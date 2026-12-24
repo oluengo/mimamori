@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.webrtc.DataChannel
 import org.webrtc.EglBase
 import org.webrtc.MediaConstraints
 import org.webrtc.PeerConnection
@@ -52,6 +53,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private val publicKey = Keys.publicKey(privateKey)
     val egl: EglBase = EglBase.create()
     private val factory = WebRtc.factory(app, egl)
+    val remote = RemoteCamera(app)
 
     private var camera: Peer? = null
     private var relay: Relay? = null
@@ -134,6 +136,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun hangUp() {
+        remote.detach()
         connection?.dispose()
         connection = null
         answer = null
@@ -180,6 +183,10 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
                 }
             }
 
+            override fun onDataChannel(channel: DataChannel) = WebRtc.onMain {
+                if (session == nonce && connection != null) remote.attach(channel) else channel.dispose()
+            }
+
             override fun onTrack(transceiver: RtpTransceiver) {
                 (transceiver.receiver.track() as? VideoTrack)?.addSink(::draw)
             }
@@ -221,6 +228,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         stop()
+        remote.release()
         factory.dispose()
         egl.release()
     }

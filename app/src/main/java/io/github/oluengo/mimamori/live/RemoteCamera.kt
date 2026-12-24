@@ -1,0 +1,221 @@
+package io.github.oluengo.mimamori.live
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.SystemClock
+import android.util.Base64
+import io.github.oluengo.mimamori.clips.Box
+import io.github.oluengo.mimamori.clips.Clip
+import io.github.oluengo.mimamori.clips.Recording
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
+
+/** What the camera says about itself. */
+data class CameraStatus(
+    val name: String,
+    val armed: Boolean,
+    val byHand: Boolean,
+    val recording: Recording,
+    /** On this phone's [SystemClock.elapsedRealtime]. */
+    val recordingSince: Long,
+    val lines: Int,
+    val sensitivity: Int,
+    val ignoredZone: Long,
+    val clips: Int,
+    val bytes: Long,
+    val battery: Int,
+    val charging: Boolean,
+    val temperature: Float,
+)
+
+/** A clip on its way here; [file] once it is complete. */
+data class Download(val clip: Clip, val received: Long = 0, val file: File? = null, val failed: Boolean = false)
+
+data class RemoteState(
+    val connected: Boolean = false,
+    val status: CameraStatus? = null,
+    val motion: Box? = null,
+    val clips: List<Clip>? = null,
+    val pictures: Map<String, Bitmap> = emptyMap(),
+    val download: Download? = null,
+)
+
+/** Viewer side of the controls. Main thread. */
+class RemoteCamera(app: Application) {
+    private val folder = File(app.cacheDir, "clips").apply { mkdirs() }
+    private val writer = Executors.newSingleThreadExecutor()
+    private var channel: ControlChannel? = null
+    private val asked = mutableSetOf<String>()
+
+    // Only on the writer thread, except the number.
+    @Volatile private var number = 0
+    private var output: OutputStream? = null
+    private var received = 0L
+    private var reportedAt = 0L
+
+    private val _state = MutableStateFlow(RemoteState())
+    val state = _state.asStateFlow()
+
+    fun attach(channel: org.webrtc.DataChannel) {
+        this.channel?.close()
+        this.channel = ControlChannel(
+            channel,
+            onOpen = { WebRtc.onMain { _state.update { it.copy(connected = true) } } },
+            onText = { WebRtc.onMain { receive(it) } },
+            onBytes = ::receivePiece,
+        )
+    }
+
+    fun detach() {
+        channel?.close()
+        channel = null
+        asked.clear()
+        val lost = _state.value.download?.takeIf { it.file == null }
+        if (lost != null) abandon()
+        _state.update { it.copy(connected = false, motion = null, download = if (lost != null) lost.copy(failed = true) else it.download) }
+    }
+
+    fun set(key: String, value: Any) {
+        val json = when (value) {
+            is Boolean -> JsonPrimitive(value)
+            is Number -> JsonPrimitive(value)
+            else -> JsonPrimitive(value.toString())
+        }
+        order("set", key to json)
+    }
+
+    fun record(on: Boolean) = order("rec", "on" to JsonPrimitive(on))
+
+    fun delete(clip: Clip) {
+        close()
+        order("del", "id" to JsonPrimitive(clip.id))
+    }
+
+    /** Asks for the thumbnail once. */
+    fun picture(id: String) {
+        if (id !in _state.value.pictures && asked.add(id)) order("thumb", "id" to JsonPrimitive(id))
+    }
+
+    fun open(clip: Clip) {
+        val file = File(folder, "${clip.id}.mp4")
+        if (file.length() == clip.size) {
+            _state.update { it.copy(download = Download(clip, clip.size, file)) }
+            return
+        }
+        // Keep only a few watched clips here; they stay on the camera.
+        folder.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.delete() }
+        val part = File(folder, "part")
+        val current = ++number
+        writer.execute {
+            output?.close()
+            output = part.outputStream()
+            received = 0
+        }
+        _state.update { it.copy(download = Download(clip)) }
+        order("get", "id" to JsonPrimitive(clip.id), "n" to JsonPrimitive(current))
+    }
+
+    fun close() {
+        if (_state.value.download?.file == null) {
+            order("stop")
+            abandon()
+        }
+        _state.update { it.copy(download = null) }
+    }
+
+    private fun abandon() {
+        number++
+        writer.execute {
+            output?.close()
+            output = null
+        }
+    }
+
+    private fun receivePiece(data: ByteArray) {
+        val from = ByteBuffer.wrap(data).int
+        writer.execute {
+            val out = output
+            if (from != number || out == null) return@execute
+            out.write(data, 4, data.size - 4)
+            received += data.size - 4
+            val clip = _state.value.download?.clip ?: return@execute
+            val now = SystemClock.elapsedRealtime()
+            val complete = received >= clip.size
+            if (!complete && now - reportedAt < 100) return@execute
+            reportedAt = now
+            var file: File? = null
+            if (complete) {
+                out.close()
+                output = null
+                file = File(folder, "${clip.id}.mp4").also { File(folder, "part").renameTo(it) }
+            }
+            _state.update { if (it.download?.clip?.id == clip.id) it.copy(download = Download(clip, received, file)) else it }
+        }
+    }
+
+    private fun order(type: String, vararg values: Pair<String, JsonElement>) {
+        channel?.send(JsonObject(mapOf("t" to JsonPrimitive(type)) + values).toString())
+    }
+
+    private fun receive(text: String) {
+        runCatching {
+            val json = Json.parseToJsonElement(text).jsonObject
+            fun value(key: String) = json.getValue(key).jsonPrimitive.content
+            when (value("t")) {
+                "status" -> _state.update {
+                    it.copy(
+                        status = CameraStatus(
+                            name = value("name"),
+                            armed = value("armed").toBoolean(),
+                            byHand = value("hand").toBoolean(),
+                            recording = Recording.valueOf(value("rec")),
+                            recordingSince = SystemClock.elapsedRealtime() - value("recMs").toLong(),
+                            lines = value("lines").toInt(),
+                            sensitivity = value("sens").toInt(),
+                            ignoredZone = value("zone").toULong(16).toLong(),
+                            clips = value("clips").toInt(),
+                            bytes = value("bytes").toLong(),
+                            battery = value("battery").toInt(),
+                            charging = value("charging").toBoolean(),
+                            temperature = value("temp").toFloat(),
+                        ),
+                    )
+                }
+                "motion" -> {
+                    val sides = (json["box"] as? JsonArray)?.map { it.jsonPrimitive.float }
+                    _state.update { it.copy(motion = sides?.let { s -> Box(s[0], s[1], s[2], s[3]) }) }
+                }
+                "clips" -> _state.update { it.copy(clips = json.getValue("list").jsonArray.map { clip -> Clip.fromJson(clip.jsonObject) }) }
+                "thumb" -> {
+                    val data = Base64.decode(value("jpg"), Base64.DEFAULT)
+                    val picture = BitmapFactory.decodeByteArray(data, 0, data.size)
+                    if (picture != null) _state.update { it.copy(pictures = it.pictures + (value("id") to picture)) }
+                }
+                "gone" -> if (value("n").toInt() == number) {
+                    abandon()
+                    _state.update { it.copy(download = it.download?.copy(failed = true)) }
+                }
+            }
+        }.onFailure { android.util.Log.w("Mimamori", "Bad message from the camera", it) }
+    }
+
+    fun release() {
+        detach()
+        writer.shutdown()
+    }
+}

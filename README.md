@@ -1,7 +1,7 @@
 # Mimamori (beta)
 
 > [!WARNING]
-> **Mimamori is in beta.** For now it links the two phones and shows the camera live: there is no motion detection, recording or alerts yet. Things may break or change between versions, so do not rely on it for security.
+> **Mimamori is in beta.** There are no alerts yet: nothing tells you when the camera records. Things may break or change between versions, so do not rely on it for security.
 
 Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
 
@@ -16,8 +16,8 @@ Beta, in development.
 
 - [x] Choose a mode and link phones by QR, with approval on the camera
 - [x] Live view (WebRTC), with the camera phone's screen off
-- [ ] Motion detection and clips
-- [ ] Alerts (NIP-17) and arm/pause from both sides
+- [x] Motion detection, clips and arm/pause from both sides
+- [ ] Alerts (NIP-17)
 
 ## Requirements
 
@@ -39,7 +39,11 @@ Each mode has its own Nostr key, created on the phone and encrypted with the And
 
 ## Live view
 
-Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching.
+Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching, unless it keeps watch.
+
+## Clips
+
+While keeping watch, the camera compares pictures on the phone itself and records from 5 seconds before a movement to 15 seconds after. Clips are normal videos in `Movies/Mimamori` on the camera phone; the viewer gets them over the same direct connection. They are deleted after 7 days, above 10 GB, or when the phone has less than 1 GB free.
 
 Android does not let an app start using the camera in the background. To have the camera back after a restart without touching the phone, allow Mimamori to display over other apps: it is only used to open the app by itself.
 

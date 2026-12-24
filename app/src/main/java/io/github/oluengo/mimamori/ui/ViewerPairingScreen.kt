@@ -26,11 +26,15 @@ import io.github.oluengo.mimamori.ViewerState
 @Composable
 fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
+    (state as? ViewerState.Linked)?.let {
+        ViewerRoot(it.camera, model::unlink, onChangeMode)
+        return
+    }
     Screen {
         when (val current = state) {
             is ViewerState.Scan -> Scan(current.error, model::connect, onChangeMode)
             is ViewerState.Waiting -> Waiting(current, model::cancel)
-            is ViewerState.Linked -> LiveScreen(current.camera, model::unlink, onChangeMode)
+            is ViewerState.Linked -> Unit
         }
     }
 }
