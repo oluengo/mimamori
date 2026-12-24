@@ -1,4 +1,7 @@
-# Mimamori
+# Mimamori (beta)
+
+> [!WARNING]
+> **Mimamori is in beta.** For now it only links the two phones: there is no live view, recording or alerts yet. Things may break or change between versions, so do not rely on it for security.
 
 Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
 
@@ -9,7 +12,7 @@ One app, two modes:
 
 ## Status
 
-Early development.
+Beta, in development.
 
 - [x] Choose a mode and link phones by QR, with approval on the camera
 - [ ] Live view (WebRTC)
