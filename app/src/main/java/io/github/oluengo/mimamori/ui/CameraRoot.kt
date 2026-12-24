@@ -227,9 +227,10 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
     val back = { onOpen(if (page == Page.INDEX) Page.HOME else Page.INDEX) }
     BackHandler(onBack = back)
     // Asked again now and then: a viewer may be changing it too.
-    val status by produceState(CameraService.current?.ownStatus(), service) {
+    var status by remember { mutableStateOf(CameraService.current?.ownStatus()) }
+    LaunchedEffect(service) {
         while (true) {
-            value = CameraService.current?.ownStatus()
+            status = CameraService.current?.ownStatus()
             delay(1000)
         }
     }
