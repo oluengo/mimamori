@@ -42,7 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Gallery
 import io.github.oluengo.mimamori.live.Download
@@ -59,7 +61,7 @@ import java.util.Locale
 @Composable
 fun ClipsTab(camera: RemoteCamera, state: RemoteState) {
     state.download?.let {
-        Player(camera, it, state.connected)
+        Player(camera, it, state.connected && state.status?.can?.allows(Permission.FULL) == true)
         return
     }
     val clips = state.clips
@@ -111,7 +113,7 @@ private fun timeText(clip: Clip): String {
 }
 
 @Composable
-private fun Player(camera: RemoteCamera, download: Download, connected: Boolean) {
+private fun Player(camera: RemoteCamera, download: Download, canDelete: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf(false) }
@@ -151,7 +153,7 @@ private fun Player(camera: RemoteCamera, download: Download, connected: Boolean)
                 }
             }
         }
-        if (connected) LinkButton(stringResource(R.string.delete), Modifier.align(Alignment.CenterHorizontally), Palette.danger) { deleting = true }
+        if (canDelete) LinkButton(stringResource(R.string.delete), Modifier.align(Alignment.CenterHorizontally), Palette.danger) { deleting = true }
     }
     if (deleting) {
         AlertDialog(

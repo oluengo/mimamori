@@ -21,7 +21,6 @@
     <string name="approve">Aprobar</string>
     <string name="linked_viewers">Visores vinculados · %1$d</string>
     <string name="no_viewers">Ninguno. Nadie puede ver la cámara.</string>
-    <string name="remove">Quitar</string>
     <string name="connect_title">Conectar con la cámara</string>
     <string name="scan_hint">Apunta al QR que enseña el móvil que hace de cámara.</string>
     <string name="allow_camera">Permitir la cámara para escanear</string>
@@ -129,4 +128,18 @@
     <string name="retry">Reintentar</string>
     <string name="updating">Actualizando… %1$d %%</string>
     <string name="update_failed">No se ha podido instalar la actualización.</string>
+    <string name="change">Cambiar</string>
+    <string name="can_title">Qué puede hacer</string>
+    <string name="can_see">Ver el directo</string>
+    <string name="can_only_see">Solo ve el directo</string>
+    <string name="can_watch">Activar y pausar la vigilancia</string>
+    <string name="can_night">Poca luz y linterna</string>
+    <string name="can_clips">Ver y guardar clips</string>
+    <string name="can_full">Control total: también grabar, eliminar y ajustes</string>
+    <string name="can_everything">Control total</string>
+    <string name="viewer_name">Nombre</string>
+    <string name="remove_viewer">Quitar este visor</string>
+    <string name="send_code">Enviar código</string>
+    <string name="share_note">Para otra persona: compártele este móvil en Tailscale, envíale el código y deja esta pantalla abierta hasta aprobarla.</string>
+    <string name="limited_note">El dueño de la cámara decide qué puede hacer este móvil.</string>
 </resources>

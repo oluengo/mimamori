@@ -35,7 +35,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.oluengo.mimamori.Peer
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
@@ -53,6 +55,8 @@ fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, mod
         model.start(camera)
         onStopOrDispose { model.stop() }
     }
+    val seesClips = remote.status?.can?.allows(Permission.CLIPS) != false
+    if (tab == Tab.CLIPS && !seesClips) tab = Tab.LIVE
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -84,7 +88,7 @@ fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, mod
         }
         HorizontalDivider(Modifier.padding(top = 12.dp), color = Palette.line)
         Row(Modifier.background(Color.White)) {
-            Tab.entries.forEach {
+            Tab.entries.filter { it != Tab.CLIPS || seesClips }.forEach {
                 val selected = it == tab
                 Column(
                     Modifier.weight(1f).heightIn(min = 60.dp).selectable(selected, role = Role.Tab) {

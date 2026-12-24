@@ -105,9 +105,9 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(request = null) }
     }
 
-    fun approve() {
+    fun approve(permissions: Set<Permission>) {
         val request = _state.value.request ?: return
-        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name))
+        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name, permissions = permissions))
         reply(request.pubkey, request.nonce, Pairing.ACCEPT)
         _state.update { it.copy(request = null) }
     }
@@ -121,8 +121,11 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun remove(viewer: Peer) = saveViewers(store.viewers.filter { it.pubkey != viewer.pubkey })
 
+    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer else it })
+
     private fun saveViewers(viewers: List<Peer>) {
         store.viewers = viewers
+        CameraService.current?.permissionsChanged()
         _state.update { it.copy(viewers = viewers) }
     }
 

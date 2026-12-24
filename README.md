@@ -37,6 +37,14 @@ Install the same APK on both phones from [Releases](https://github.com/oluengo/m
 
 Each mode has its own Nostr key, created on the phone and encrypted with the Android Keystore. The camera only listens for new viewers while the linking screen is open, and you can remove a viewer at any time.
 
+## Sharing the camera
+
+1. In Tailscale's admin console, share the camera phone with the other person. They need Tailscale and an account of their own.
+2. On the camera, open "Viewers" and send them the code. They paste it in Mimamori, in Viewer mode.
+3. Approve them on the camera, checking the four digits, and choose what they can do. New viewers can only see the live view unless you allow more.
+
+The camera checks each order it receives, whatever the viewer's app shows. Sharing a phone in Tailscale lets that person reach everything that listens on it, not only Mimamori: that includes Citrine, unless you limit it in Tailscale's access rules.
+
 ## Live view
 
 Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching, unless it keeps watch.

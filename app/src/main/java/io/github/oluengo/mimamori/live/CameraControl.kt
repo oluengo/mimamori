@@ -3,8 +3,10 @@ package io.github.oluengo.mimamori.live
 import android.content.Context
 import android.util.Base64
 import android.util.Log
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.ClipStore
 import io.github.oluengo.mimamori.clips.Recorder
@@ -109,8 +111,8 @@ class CameraControl(
     }
 
     fun opened(viewer: String) {
-        channels[viewer]?.send(status().toString())
-        channels[viewer]?.send(clipList().toString())
+        channels[viewer]?.send(status(viewer).toString())
+        sendClipList(viewer)
     }
 
     fun detach(viewer: String) {
@@ -120,11 +122,31 @@ class CameraControl(
         if (channels.isEmpty() && torch) setTorch(false)
     }
 
+    /** Asked every time, so that a change counts at once. */
+    private fun permissions(viewer: String) = store.viewers.find { it.pubkey == viewer }?.permissions.orEmpty()
+
+    /** The viewers, or what they may do, have changed. */
+    fun permissionsChanged() {
+        transfers.keys.filter { !permissions(it).allows(Permission.CLIPS) }.forEach { transfers.remove(it)?.cancel() }
+        broadcast()
+        channels.keys.forEach(::sendClipList)
+    }
+
     fun receive(viewer: String, text: String) {
         val order = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
         fun text(key: String) = (order[key] as? JsonPrimitive)?.content.orEmpty()
-        when (text("t")) {
-            "set" -> set(order)
+        val can = permissions(viewer)
+        val type = text("t")
+        val needed = when (type) {
+            // Each value has its own.
+            "set", "stop" -> null
+            "torch" -> Permission.NIGHT
+            "thumb", "get" -> Permission.CLIPS
+            else -> Permission.FULL
+        }
+        if (needed != null && !can.allows(needed)) return
+        when (type) {
+            "set" -> set(order, can)
             "torch" -> setTorch((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "rec" -> setByHand((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "thumb" -> clips.thumbnail(text("id"))?.let {
@@ -140,8 +162,15 @@ class CameraControl(
         }
     }
 
-    private fun set(order: JsonObject) {
-        fun value(key: String) = (order[key] as? JsonPrimitive)
+    private fun set(order: JsonObject, can: Set<Permission>) {
+        fun value(key: String): JsonPrimitive? {
+            val needed = when (key) {
+                "armed" -> Permission.WATCH
+                "night" -> Permission.NIGHT
+                else -> Permission.FULL
+            }
+            return (order[key] as? JsonPrimitive)?.takeIf { can.allows(needed) }
+        }
         value("armed")?.booleanOrNull?.let { on ->
             store.armed = on
             recorder.arm(on)
@@ -200,8 +229,7 @@ class CameraControl(
         countClips()
         onChange()
         broadcast()
-        val list = clipList().toString()
-        channels.values.forEach { it.send(list) }
+        channels.keys.forEach(::sendClipList)
     }
 
     private fun countClips() {
@@ -214,11 +242,12 @@ class CameraControl(
     /** Also called every now and then, for the battery and the temperature. */
     fun broadcast() {
         if (channels.isEmpty()) return
-        val text = status().toString()
-        channels.values.forEach { it.send(text) }
+        channels.forEach { (viewer, channel) -> channel.send(status(viewer).toString()) }
     }
 
-    private fun status(): JsonObject {
+    private fun status(viewer: String): JsonObject {
+        val can = permissions(viewer)
+        val seesClips = can.allows(Permission.CLIPS)
         val phone = PhoneState.read(context)
         return message(
             "status",
@@ -234,15 +263,19 @@ class CameraControl(
             "torch" to JsonPrimitive(torch),
             "night" to JsonPrimitive(store.night.name),
             "nightNow" to JsonPrimitive(nightNow),
-            "clips" to JsonPrimitive(clipCount),
-            "bytes" to JsonPrimitive(clipBytes),
+            "can" to JsonPrimitive(Permission.text(can)),
+            "clips" to JsonPrimitive(if (seesClips) clipCount else 0),
+            "bytes" to JsonPrimitive(if (seesClips) clipBytes else 0),
             "battery" to JsonPrimitive(phone.level),
             "charging" to JsonPrimitive(phone.charging),
             "temp" to JsonPrimitive(phone.temperature),
         )
     }
 
-    private fun clipList() = message("clips", "list" to JsonArray(clips.list().take(500).map { it.toJson() }))
+    private fun sendClipList(viewer: String) {
+        val list = if (permissions(viewer).allows(Permission.CLIPS)) clips.list().take(500) else emptyList()
+        channels[viewer]?.send(message("clips", "list" to JsonArray(list.map { it.toJson() })).toString())
+    }
 
     private fun message(type: String, vararg values: Pair<String, JsonElement>) = JsonObject(mapOf("t" to JsonPrimitive(type)) + values)
 

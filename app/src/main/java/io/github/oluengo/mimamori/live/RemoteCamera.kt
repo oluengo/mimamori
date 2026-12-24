@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Base64
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Recording
@@ -36,6 +37,8 @@ data class CameraStatus(
     val lines: Int,
     val sensitivity: Int,
     val ignoredZone: Long,
+    /** What this viewer may do. */
+    val can: Set<Permission>,
     val hasTorch: Boolean,
     val torch: Boolean,
     val night: Night,
@@ -196,6 +199,7 @@ class RemoteCamera(app: Application) {
                             sensitivity = value("sens").toInt(),
                             ignoredZone = value("zone").toULong(16).toLong(),
                             // Older cameras do not say.
+                            can = json["can"]?.let { can -> Permission.parse(can.jsonPrimitive.content) } ?: setOf(Permission.FULL),
                             hasTorch = json["hasTorch"]?.jsonPrimitive?.content == "true",
                             torch = json["torch"]?.jsonPrimitive?.content == "true",
                             night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,

@@ -52,7 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.Gallery
 import io.github.oluengo.mimamori.clips.Recording
@@ -100,13 +102,14 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val armed = status?.armed == true
                 val byHand = status?.byHand == true
-                Action(R.drawable.ic_shield, stringResource(if (armed) R.string.pause else R.string.watch), status != null) {
+                val can = status?.can.orEmpty()
+                if (status == null || can.allows(Permission.WATCH)) Action(R.drawable.ic_shield, stringResource(if (armed) R.string.pause else R.string.watch), status != null) {
                     model.remote.set("armed", !armed)
                 }
-                Action(R.drawable.ic_record, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null) {
+                if (status == null || can.allows(Permission.FULL)) Action(R.drawable.ic_record, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null) {
                     model.remote.record(!byHand)
                 }
-                if (status?.hasTorch == true) {
+                if (status?.hasTorch == true && can.allows(Permission.NIGHT)) {
                     Action(R.drawable.ic_torch, stringResource(R.string.torch), true, active = status.torch) {
                         model.remote.torch(!status.torch)
                     }

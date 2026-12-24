@@ -35,7 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.live.CameraControl
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.Night
@@ -47,7 +49,14 @@ import kotlin.math.roundToInt
 fun SettingsTab(camera: RemoteCamera, state: RemoteState, onChooseZone: () -> Unit, onUnlink: () -> Unit, onChangeMode: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         val status = state.status?.takeIf { state.connected }
-        if (status == null) Note(stringResource(R.string.settings_offline)) else CameraSettings(camera, status, onChooseZone)
+        when {
+            status == null -> Note(stringResource(R.string.settings_offline))
+            status.can.allows(Permission.FULL) -> CameraSettings(camera, status, onChooseZone)
+            else -> {
+                if (status.can.allows(Permission.NIGHT)) Section(stringResource(R.string.mode_camera)) { LowLight(camera, status) }
+                Note(stringResource(R.string.limited_note))
+            }
+        }
         Section(stringResource(R.string.this_phone)) {
             UpdateSwitch()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -89,18 +98,7 @@ private fun CameraSettings(camera: RemoteCamera, status: CameraStatus, onChooseZ
             }
         }
         Note(stringResource(R.string.recording_note))
-        Text(stringResource(R.string.low_light), color = Palette.text, fontSize = 13.sp)
-        val choices = listOf(Night.AUTO to R.string.automatic, Night.ON to R.string.always, Night.OFF to R.string.never)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { index, (night, label) ->
-                SegmentedButton(
-                    selected = status.night == night,
-                    onClick = { camera.set("night", night.name) },
-                    shape = SegmentedButtonDefaults.itemShape(index, choices.size),
-                ) { Text(stringResource(label), maxLines = 1) }
-            }
-        }
-        Note(stringResource(R.string.low_light_note))
+        LowLight(camera, status)
         Note(stringResource(R.string.cleaning_note))
     }
     Section(stringResource(R.string.mode_camera)) {
@@ -126,6 +124,22 @@ private fun CameraSettings(camera: RemoteCamera, status: CameraStatus, onChooseZ
         Note(stringResource(R.string.battery) + ": " + stringResource(battery, status.battery))
         Note(stringResource(R.string.temperature) + ": " + "%.0f °C".format(status.temperature))
     }
+}
+
+@Composable
+private fun LowLight(camera: RemoteCamera, status: CameraStatus) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(stringResource(R.string.low_light), color = Palette.text, fontSize = 13.sp)
+    val choices = listOf(Night.AUTO to R.string.automatic, Night.ON to R.string.always, Night.OFF to R.string.never)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        choices.forEachIndexed { index, (night, label) ->
+            SegmentedButton(
+                selected = status.night == night,
+                onClick = { camera.set("night", night.name) },
+                shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+    Note(stringResource(R.string.low_light_note))
 }
 
 @Composable

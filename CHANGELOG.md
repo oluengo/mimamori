@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+Update both phones. Alerts are still to come.
+
+- Share the camera with other people and decide what each one can do: only see, keep watch and pause, low light and flashlight, clips, or full control. Change it or remove them at any time; the camera checks it and it counts at once.
+- Viewers can have a name.
+- Send the linking code to somebody else from the camera.
+
+The viewers you already had keep full control.
+
 ## 0.4.0
 
 Update both phones. Alerts are still to come.

@@ -52,9 +52,10 @@ class PairingOnDeviceTest {
     }
 
     @Test fun approvedViewerIsLinkedAndRemembered() {
-        val (camera, viewer) = link { it.approve() }
+        val (camera, viewer) = link { it.approve(setOf(Permission.CLIPS)) }
         waitFor("the link") { viewer.state.value as? ViewerState.Linked }
         assertEquals(listOf(Keys.publicKey(store.privateKey(Mode.VIEWER)).hex()), Store(app).viewers.map { it.pubkey })
+        assertEquals(setOf(Permission.CLIPS), Store(app).viewers.single().permissions)
         assertEquals(listOf(Keys.publicKey(store.privateKey(Mode.CAMERA)).hex()), Store(app).cameras.map { it.pubkey })
         onMain { camera.stop() }
     }

@@ -51,7 +51,8 @@ class LiveOnDeviceTest {
         store.armed = false
         store.lines = 720
         store.ignoredZone = 0
-        store.viewers = listOf(Peer(viewerKey, "Viewer"))
+        store.night = Night.AUTO
+        store.viewers = listOf(Peer(viewerKey, "Viewer", permissions = setOf(Permission.FULL)))
     }
 
     @After fun reset() {
@@ -171,6 +172,55 @@ class LiveOnDeviceTest {
         onMain { remote.set("night", Night.OFF.name) }
         waitFor("the normal exposure") { !remote.state.value.status!!.nightNow }
         onMain { remote.set("night", Night.AUTO.name) }
+        onMain { viewer.stop() }
+    }
+
+    @Test fun cameraEnforcesPermissions() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("the service") { CameraService.state.value.relayUp }
+        }
+        fun allow(vararg permissions: Permission) = onMain {
+            store.viewers = listOf(Peer(viewerKey, "Viewer", permissions = permissions.toSet()))
+            CameraService.current!!.permissionsChanged()
+        }
+        lateinit var viewer: LiveModel
+        allow()
+        onMain { viewer = LiveModel(app).also { it.start(camera) } }
+        val remote = viewer.remote
+        fun status() = remote.state.value.status!!
+        waitFor("the controls") { viewer.state.value.live && remote.state.value.status != null }
+        assertEquals(emptySet<Permission>(), status().can)
+
+        // Everything an app without buttons for it could still send.
+        val name = store.cameraName
+        onMain {
+            remote.set("armed", true)
+            remote.set("night", Night.ON.name)
+            remote.set("lines", 480)
+            remote.set("name", "Mine")
+            remote.torch(true)
+            remote.record(true)
+        }
+        Thread.sleep(4000)
+        assertEquals(listOf(false, 720, name), listOf(store.armed, store.lines, store.cameraName))
+        assertEquals(Night.AUTO, store.night)
+        assertTrue(!status().torch && !status().byHand && viewer.state.value.live)
+
+        // Given while connected, and only that.
+        allow(Permission.WATCH)
+        waitFor("the permission") { status().can == setOf(Permission.WATCH) }
+        onMain {
+            remote.set("lines", 480)
+            remote.set("armed", true)
+        }
+        waitFor("keeping watch") { status().armed }
+        assertEquals(720, store.lines)
+
+        allow()
+        waitFor("the permission to go") { status().can.isEmpty() }
+        onMain { remote.set("armed", false) }
+        Thread.sleep(2000)
+        assertTrue(store.armed)
         onMain { viewer.stop() }
     }
 }

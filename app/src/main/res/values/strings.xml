@@ -22,7 +22,6 @@
     <string name="approve">Approve</string>
     <string name="linked_viewers">Linked viewers · %1$d</string>
     <string name="no_viewers">None. Nobody can see the camera.</string>
-    <string name="remove">Remove</string>
     <string name="connect_title">Connect to the camera</string>
     <string name="scan_hint">Point at the QR shown by the camera phone.</string>
     <string name="allow_camera">Allow the camera to scan</string>
@@ -130,4 +129,18 @@
     <string name="retry">Try again</string>
     <string name="updating">Updating… %1$d%%</string>
     <string name="update_failed">The update could not be installed.</string>
+    <string name="change">Change</string>
+    <string name="can_title">What they can do</string>
+    <string name="can_see">See live</string>
+    <string name="can_only_see">Only sees the live view</string>
+    <string name="can_watch">Turn keeping watch on and off</string>
+    <string name="can_night">Low light and flashlight</string>
+    <string name="can_clips">See and save clips</string>
+    <string name="can_full">Full control: also record, delete and settings</string>
+    <string name="can_everything">Full control</string>
+    <string name="viewer_name">Name</string>
+    <string name="remove_viewer">Remove this viewer</string>
+    <string name="send_code">Send code</string>
+    <string name="share_note">For somebody else: share this phone with them in Tailscale, send them the code and keep this screen open until you approve them.</string>
+    <string name="limited_note">The camera’s owner decides what this phone can do.</string>
 </resources>

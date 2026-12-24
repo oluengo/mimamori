@@ -24,7 +24,13 @@ import javax.crypto.spec.GCMParameterSpec
 enum class Mode { CAMERA, VIEWER }
 
 /** The other phone of a link. [relay] is only used by the viewer, to find its camera. */
-data class Peer(val pubkey: String, val name: String, val relay: String = "")
+data class Peer(
+    val pubkey: String,
+    val name: String,
+    val relay: String = "",
+    /** Only used by the camera, for its viewers. */
+    val permissions: Set<Permission> = emptySet(),
+)
 
 /** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
 class Store(context: Context) {
@@ -96,14 +102,23 @@ class Store(context: Context) {
         Json.parseToJsonElement(prefs.getString(slot, "[]")!!).jsonArray.map {
             val peer = it.jsonObject
             fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
-            Peer(text("pubkey"), text("name"), text("relay"))
+            // Viewers linked before permissions existed could do everything.
+            val permissions = if ("can" in peer) Permission.parse(text("can")) else setOf(Permission.FULL)
+            Peer(text("pubkey"), text("name"), text("relay"), permissions)
         }
     }.getOrDefault(emptyList())
 
     private fun savePeers(slot: String, peers: List<Peer>) {
         val json = JsonArray(
             peers.map {
-                JsonObject(mapOf("pubkey" to JsonPrimitive(it.pubkey), "name" to JsonPrimitive(it.name), "relay" to JsonPrimitive(it.relay)))
+                JsonObject(
+                    mapOf(
+                        "pubkey" to JsonPrimitive(it.pubkey),
+                        "name" to JsonPrimitive(it.name),
+                        "relay" to JsonPrimitive(it.relay),
+                        "can" to JsonPrimitive(Permission.text(it.permissions)),
+                    ),
+                )
             },
         )
         prefs.edit().putString(slot, json.toString()).apply()

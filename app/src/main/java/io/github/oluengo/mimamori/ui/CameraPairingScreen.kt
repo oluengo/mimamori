@@ -1,5 +1,6 @@
 package io.github.oluengo.mimamori.ui
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,13 +11,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -42,6 +51,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import io.github.oluengo.mimamori.CameraModel
 import io.github.oluengo.mimamori.PairRequest
 import io.github.oluengo.mimamori.Peer
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
@@ -53,18 +63,33 @@ fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
         model.start()
         onStopOrDispose { model.stop() }
     }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    state.viewers.find { it.pubkey == editing }?.let { viewer ->
+        ViewerDialog(
+            viewer,
+            onSave = {
+                model.change(it)
+                editing = null
+            },
+            onRemove = {
+                model.remove(viewer)
+                editing = null
+            },
+            onClose = { editing = null },
+        )
+    }
     Screen {
         Title(stringResource(R.string.pair_title))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val request = state.request
-            if (request != null) Ask(request, model::reject, model::approve) else Code(state.qr)
+            if (request != null) Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve) else Code(state.qr)
             if (state.relayDown) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
             if (state.notAllowed) AllowInCitrine(model.npub)
             state.refused?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
 
             Text(stringResource(R.string.linked_viewers, state.viewers.size), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
-            state.viewers.forEach { ViewerRow(it) { model.remove(it) } }
+            state.viewers.forEach { ViewerRow(it) { editing = it.pubkey } }
         }
         PlainButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onBack)
     }
@@ -106,10 +131,17 @@ private fun Code(qr: String?) = Card {
         } else {
             Qr(qr)
             Note(stringResource(R.string.pair_scan_hint), align = TextAlign.Center)
-            PlainButton(stringResource(R.string.copy_code)) {
-                clipboard.setText(AnnotatedString(qr))
-                android.widget.Toast.makeText(context, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlainButton(stringResource(R.string.copy_code), Modifier.weight(1f)) {
+                    clipboard.setText(AnnotatedString(qr))
+                    android.widget.Toast.makeText(context, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                PlainButton(stringResource(R.string.send_code), Modifier.weight(1f)) {
+                    val message = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, qr)
+                    context.startActivity(Intent.createChooser(message, null))
+                }
             }
+            Note(stringResource(R.string.share_note), align = TextAlign.Center)
         }
     }
 }
@@ -129,7 +161,9 @@ private fun Qr(text: String) {
 }
 
 @Composable
-private fun Ask(request: PairRequest, onReject: () -> Unit, onApprove: () -> Unit) = Card {
+private fun Ask(request: PairRequest, isFirst: Boolean, onReject: () -> Unit, onApprove: (Set<Permission>) -> Unit) = Card {
+    // The first viewer is the owner's; from then on, others only see unless told otherwise.
+    var permissions by remember(request.nonce) { mutableStateOf(if (isFirst) setOf(Permission.FULL) else emptySet()) }
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(14.dp)) {
         Title(stringResource(R.string.ask_title), 18)
         Column {
@@ -144,22 +178,87 @@ private fun Ask(request: PairRequest, onReject: () -> Unit, onApprove: () -> Uni
             Text(request.code, color = Palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
             Note(stringResource(R.string.ask_check), align = TextAlign.Center)
         }
+        Permissions(permissions) { permissions = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PlainButton(stringResource(R.string.reject), Modifier.weight(1f), onReject)
-            MainButton(stringResource(R.string.approve), Modifier.weight(1f), onApprove)
+            MainButton(stringResource(R.string.approve), Modifier.weight(1f)) { onApprove(permissions) }
         }
     }
 }
 
 @Composable
-private fun ViewerRow(viewer: Peer, onRemove: () -> Unit) = Card {
-    Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+private fun ViewerRow(viewer: Peer, onClick: () -> Unit) = Surface(
+    onClick = onClick,
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp),
+    color = Color.White,
+    border = BorderStroke(1.dp, Palette.line),
+) {
+    Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(viewer.name, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(shortNpub(viewer.pubkey), color = Palette.muted, fontSize = 12.sp)
+            Text(permissionsText(viewer.permissions), color = Palette.muted, fontSize = 12.sp)
         }
-        LinkButton(stringResource(R.string.remove), color = Palette.danger, onClick = onRemove)
+        Text(stringResource(R.string.change), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+private val labels = listOf(
+    Permission.WATCH to R.string.can_watch,
+    Permission.NIGHT to R.string.can_night,
+    Permission.CLIPS to R.string.can_clips,
+)
+
+@Composable
+private fun permissionsText(permissions: Set<Permission>): String {
+    if (Permission.FULL in permissions) return stringResource(R.string.can_everything)
+    val given = labels.filter { it.first in permissions }.map { stringResource(it.second) }
+    return if (given.isEmpty()) stringResource(R.string.can_only_see) else (listOf(stringResource(R.string.can_see)) + given).joinToString(" · ")
+}
+
+@Composable
+private fun Permissions(given: Set<Permission>, onChange: (Set<Permission>) -> Unit) = Column {
+    Text(stringResource(R.string.can_title), color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Choice(stringResource(R.string.can_see), true, null)
+    val full = Permission.FULL in given
+    labels.forEach { (permission, label) ->
+        val toggle: ((Boolean) -> Unit)? = if (full) null else { on -> onChange(if (on) given + permission else given - permission) }
+        Choice(stringResource(label), full || permission in given, toggle)
+    }
+    Choice(stringResource(R.string.can_full), full) { on -> onChange(if (on) given + Permission.FULL else given - Permission.FULL) }
+}
+
+@Composable
+private fun Choice(text: String, on: Boolean, onChange: ((Boolean) -> Unit)?) = Row(
+    Modifier.fillMaxWidth().toggleable(on, enabled = onChange != null, role = Role.Switch) { onChange?.invoke(it) }.padding(vertical = 2.dp),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+) {
+    Text(text, Modifier.weight(1f), color = Palette.text, fontSize = 14.sp, lineHeight = 19.sp)
+    Switch(on, null, enabled = onChange != null)
+}
+
+@Composable
+private fun ViewerDialog(viewer: Peer, onSave: (Peer) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+    var name by remember { mutableStateOf(viewer.name) }
+    var permissions by remember { mutableStateOf(viewer.permissions) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text(stringResource(R.string.viewer_name)) }, singleLine = true)
+                Note(shortNpub(viewer.pubkey))
+                Permissions(permissions) { permissions = it }
+                LinkButton(stringResource(R.string.remove_viewer), color = Palette.danger, onClick = onRemove)
+            }
+        },
+        confirmButton = {
+            LinkButton(stringResource(R.string.save), color = Palette.accent) {
+                onSave(viewer.copy(name = name.trim().ifEmpty { viewer.name }, permissions = permissions))
+            }
+        },
+        dismissButton = { LinkButton(stringResource(R.string.cancel), onClick = onClose) },
+    )
 }
 
 private fun shortNpub(pubkey: String) = Nip19.npub(pubkey.unhex()).let { it.take(12) + "…" + it.takeLast(5) }
