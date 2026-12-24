@@ -99,7 +99,7 @@ fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
 private fun Card(content: @Composable () -> Unit) = Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
-    color = Color.White,
+    color = Palette.card,
     border = BorderStroke(1.dp, Palette.line),
     content = content,
 )
@@ -155,7 +155,7 @@ private fun Qr(text: String) {
         val module = (size.width / matrix.width).toInt().coerceAtLeast(1).toFloat()
         val start = (size.width - module * matrix.width) / 2
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
-            if (matrix[x, y]) drawRect(Palette.text, Offset(start + x * module, start + y * module), Size(module, module))
+            if (matrix[x, y]) drawRect(Color.Black, Offset(start + x * module, start + y * module), Size(module, module))
         }
     }
 }
@@ -191,7 +191,7 @@ private fun ViewerRow(viewer: Peer, onClick: () -> Unit) = Surface(
     onClick = onClick,
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
-    color = Color.White,
+    color = Palette.card,
     border = BorderStroke(1.dp, Palette.line),
 ) {
     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

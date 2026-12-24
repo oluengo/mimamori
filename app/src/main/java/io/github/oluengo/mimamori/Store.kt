@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.ui.Accent
+import io.github.oluengo.mimamori.ui.Theme
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.unhex
 import kotlinx.serialization.json.Json
@@ -69,6 +71,19 @@ class Store(context: Context) {
         get() = prefs.getString("night", null)?.let { name -> Night.entries.find { it.name == name } } ?: Night.AUTO
         set(value) = prefs.edit().putString("night", value.name).apply()
 
+    var theme: Theme
+        get() = prefs.getString("theme", null)?.let { name -> Theme.entries.find { it.name == name } } ?: Theme.AUTO
+        set(value) = prefs.edit().putString("theme", value.name).apply()
+
+    var accent: Accent
+        get() = prefs.getString("accent", null)?.let { name -> Accent.entries.find { it.name == name } } ?: Accent.BLUE
+        set(value) = prefs.edit().putString("accent", value.name).apply()
+
+    /** Null for the phone's. Only used before Android 13, which keeps it itself. */
+    var language: String?
+        get() = prefs.getString("language", null)
+        set(value) = prefs.edit().putString("language", value).apply()
+
     var autoUpdate: Boolean
         get() = prefs.getBoolean("auto_update", true)
         set(value) = prefs.edit().putBoolean("auto_update", value).apply()
@@ -86,7 +101,7 @@ class Store(context: Context) {
         get() = peers("viewers")
         set(value) = savePeers("viewers", value)
 
-    /** Cameras this viewer is linked to. A list, although the app handles one for now. */
+    /** Cameras this viewer is linked to. */
     var cameras: List<Peer>
         get() = peers("cameras")
         set(value) = savePeers("cameras", value)

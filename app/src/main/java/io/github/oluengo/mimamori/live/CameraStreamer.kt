@@ -71,6 +71,12 @@ class CameraStreamer(
         report()
     }
 
+    /** Without video the connection stays, for the controls. */
+    fun video(viewer: String, on: Boolean) {
+        val sender = sessions[viewer]?.sender ?: return
+        sender.parameters = sender.parameters.apply { encodings.forEach { it.active = on } }
+    }
+
     fun light(torch: Boolean, night: Night) {
         this.torch = torch
         this.night = night

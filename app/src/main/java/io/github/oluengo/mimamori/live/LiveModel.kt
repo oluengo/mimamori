@@ -62,6 +62,9 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private var nonce = ""
     private var answer: String? = null
     private var answered = false
+    private var wasLive = false
+    private var visible = true
+    private var shownAt = 0L
     private var openedAt = 0L
     private var attemptAt = 0L
     private var askedAt = 0L
@@ -77,6 +80,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     fun start(to: Peer) {
         if (relay != null) return
         camera = to
+        remote.use(to.pubkey)
         openedAt = now()
         answered = false
         _state.value = LiveState()
@@ -100,6 +104,14 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Off screen, the camera only sends its state: several cameras do not use data for nothing. */
+    fun show(on: Boolean) {
+        if (on == visible) return
+        visible = on
+        shownAt = now()
+        remote.video(on)
+    }
+
     fun stop() {
         if (relay == null) return
         send(Pairing.LIVE_STOP)
@@ -113,14 +125,18 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private fun tick() {
         val now = now()
         if (_state.value.denied) return
-        val live = frameAt != 0L && now - frameAt < FRAME_TIMEOUT
+        val talking = remote.heardAt != 0L && now - remote.heardAt < FRAME_TIMEOUT
+        val seeing = frameAt != 0L && now - frameAt < FRAME_TIMEOUT
+        // Off screen there is no video, and just after coming back it is on its way.
+        val live = if (visible) seeing || (talking && wasLive && now - shownAt < 5000) else talking
+        if (live) wasLive = true
         if (live) openedAt = now
         if (connection != null) answered = true
         _state.update { it.copy(live = live, lines = frameLines, slow = now - openedAt > 12_000, answered = answered) }
         when {
             live -> measureDelay()
             // The picture stopped, or this attempt went nowhere: begin again.
-            frameAt != 0L || now - attemptAt > ATTEMPT_TIMEOUT -> {
+            wasLive || now - attemptAt > ATTEMPT_TIMEOUT -> {
                 send(Pairing.LIVE_STOP)
                 newAttempt()
                 ask()
@@ -141,6 +157,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         connection = null
         answer = null
         frameAt = 0
+        wasLive = false
     }
 
     private fun ask() {

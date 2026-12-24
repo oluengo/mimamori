@@ -1,21 +1,25 @@
 package io.github.oluengo.mimamori
 
 import android.app.KeyguardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.ui.CameraRoot
 import io.github.oluengo.mimamori.ui.MimamoriTheme
 import io.github.oluengo.mimamori.ui.ModeScreen
 import io.github.oluengo.mimamori.ui.ViewerPairingScreen
+import io.github.oluengo.mimamori.ui.isDark
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,9 +29,14 @@ class MainActivity : ComponentActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
-        val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(bars, bars)
+        Appearance.load(Store(this))
         setContent {
+            val dark = isDark()
+            SideEffect {
+                val clear = android.graphics.Color.TRANSPARENT
+                val bars = SystemBarStyle.auto(clear, clear) { dark }
+                enableEdgeToEdge(bars, bars)
+            }
             MimamoriTheme {
                 val context = LocalContext.current
                 val store = remember { Store(context.applicationContext) }
@@ -45,6 +54,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun attachBaseContext(context: Context) = super.attachBaseContext(Appearance.wrap(context))
 
     companion object {
         const val FROM_BOOT = "from_boot"

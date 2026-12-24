@@ -21,7 +21,7 @@ enum class ScanError { BAD_CODE, NO_RELAY, REJECTED }
 sealed interface ViewerState {
     data class Scan(val error: ScanError? = null) : ViewerState
     data class Waiting(val code: String, val relayDown: Boolean = false, val refused: String? = null) : ViewerState
-    data class Linked(val camera: Peer) : ViewerState
+    data class Linked(val cameras: List<Peer>) : ViewerState
 }
 
 /** Viewer side of pairing. */
@@ -75,9 +75,28 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
         finish(ViewerState.Scan())
     }
 
-    fun unlink() {
-        store.cameras = emptyList()
+    /** Links one more. */
+    fun add() {
         _state.value = ViewerState.Scan()
+    }
+
+    val hasCameras get() = store.cameras.isNotEmpty()
+
+    /** Back from adding. */
+    fun back() {
+        _state.value = initialState()
+    }
+
+    fun unlink(camera: Peer) {
+        store.cameras = store.cameras.filter { it.pubkey != camera.pubkey }
+        _state.value = initialState()
+    }
+
+    /** Keeps the name a camera gives itself, to show it while it is away. */
+    fun renamed(camera: Peer, name: String) {
+        if (store.cameras.none { it.pubkey == camera.pubkey && it.name != name }) return
+        store.cameras = store.cameras.map { if (it.pubkey == camera.pubkey) it.copy(name = name) else it }
+        if (_state.value is ViewerState.Linked) _state.value = ViewerState.Linked(store.cameras)
     }
 
     private fun receive(event: Event) {
@@ -87,8 +106,8 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
         when (message.type) {
             Pairing.ACCEPT -> {
                 val camera = Peer(event.pubkey, message.name, current.relayUrl)
-                store.cameras = listOf(camera)
-                finish(ViewerState.Linked(camera))
+                store.cameras = store.cameras.filter { it.pubkey != camera.pubkey } + camera
+                finish(ViewerState.Linked(store.cameras))
             }
             Pairing.REJECT -> finish(ViewerState.Scan(ScanError.REJECTED))
         }
@@ -111,7 +130,7 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
         _state.value = next
     }
 
-    private fun initialState() = store.cameras.firstOrNull()?.let { ViewerState.Linked(it) } ?: ViewerState.Scan()
+    private fun initialState() = store.cameras.takeIf { it.isNotEmpty() }?.let { ViewerState.Linked(it) } ?: ViewerState.Scan()
 
     override fun onCleared() {
         relay?.close()

@@ -1,34 +1,47 @@
 package io.github.oluengo.mimamori.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -37,26 +50,62 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.ViewerModel
 import io.github.oluengo.mimamori.allows
-import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
+import io.github.oluengo.mimamori.live.LiveState
+import io.github.oluengo.mimamori.live.RemoteState
 
-private enum class Tab(val label: Int) { LIVE(R.string.tab_live), CLIPS(R.string.clips), SETTINGS(R.string.tab_settings) }
+private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
+    LIVE(R.string.tab_live, R.drawable.ic_viewer),
+    CLIPS(R.string.clips, R.drawable.ic_clips),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
+}
 
-/** A linked viewer: live view, clips and settings. Stays connected in all three. */
+private const val APPEARANCE = "appearance"
+private const val PHONE = "phone"
+private const val ABOUT = "about"
+
+/** A linked camera, with its connection. */
+private class Linked(val peer: Peer, val model: LiveModel, val live: LiveState, val remote: RemoteState) {
+    /** Only while it can be trusted. */
+    val status: CameraStatus? = remote.status?.takeIf { remote.connected && live.live }
+    val name = remote.status?.name ?: peer.name
+    val seesClips = remote.status?.can?.allows(Permission.CLIPS) != false
+}
+
 @Composable
-fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, model: LiveModel = viewModel()) {
+private fun rememberLinked(peer: Peer, visible: Boolean, viewer: ViewerModel): Linked {
+    val model: LiveModel = viewModel(key = "live-" + peer.pubkey)
     val live by model.state.collectAsStateWithLifecycle()
     val remote by model.remote.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
-    var choosingZone by rememberSaveable { mutableStateOf(false) }
-    LifecycleStartEffect(camera) {
-        model.start(camera)
+    LifecycleStartEffect(peer.pubkey) {
+        model.start(peer)
         onStopOrDispose { model.stop() }
     }
-    val seesClips = remote.status?.can?.allows(Permission.CLIPS) != false
+    LaunchedEffect(visible) { model.show(visible) }
+    remote.status?.name?.let { name -> LaunchedEffect(name) { viewer.renamed(peer, name) } }
+    return Linked(peer, model, live, remote)
+}
+
+/** The linked cameras: live view, clips and settings. All stay connected while the app is open. */
+@Composable
+fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, onChangeMode: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.LIVE) }
+    /** The public key of one camera, or null for all. */
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosingZone by rememberSaveable { mutableStateOf(false) }
+
+    val selected = if (peers.size == 1) peers.single().pubkey else chosen?.takeIf { key -> peers.any { it.pubkey == key } }
+    val cameras = peers.map { peer ->
+        key(peer.pubkey) { rememberLinked(peer, visible = tab == Tab.LIVE && (selected == null || selected == peer.pubkey), viewer) }
+    }
+    val shown = cameras.filter { selected == null || it.peer.pubkey == selected }
+    val seesClips = cameras.any { it.seesClips }
     if (tab == Tab.CLIPS && !seesClips) tab = Tab.LIVE
+
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -64,44 +113,80 @@ fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, mod
     }
 
     Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
-        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Title(remote.status?.name ?: camera.name, 22)
-                Text(stringResource(R.string.live_subtitle), color = Palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (tab == Tab.SETTINGS && page != null) {
+            BackHandler { page = null }
+            val title = when (page) {
+                APPEARANCE -> stringResource(R.string.appearance)
+                PHONE -> stringResource(R.string.this_phone)
+                ABOUT -> stringResource(R.string.about)
+                else -> cameras.find { it.peer.pubkey == page }?.name.orEmpty()
             }
-            remote.status?.takeIf { remote.connected }?.let { StatusPill(it) }
+            PageHeader(title) { page = null }
+        } else {
+            val one = shown.singleOrNull()
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp).heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Title(if (tab == Tab.SETTINGS) stringResource(R.string.tab_settings) else one?.name ?: stringResource(R.string.cameras), 24)
+                }
+                if (tab != Tab.SETTINGS) one?.status?.let { StatusPill(it) }
+            }
+            if (cameras.size > 1 && tab != Tab.SETTINGS) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+                    Chip(stringResource(R.string.all_cameras), selected == null) { chosen = null }
+                    cameras.forEach { Chip(it.name, selected == it.peer.pubkey) { chosen = it.peer.pubkey } }
+                }
+            }
+            UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         }
-        UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             when (tab) {
-                Tab.LIVE -> LiveTab(model, live, remote, choosingZone) { choosingZone = false }
-                Tab.CLIPS -> ClipsTab(model.remote, remote)
-                Tab.SETTINGS -> SettingsTab(
-                    model.remote, remote,
-                    onChooseZone = {
-                        choosingZone = true
-                        tab = Tab.LIVE
-                    },
-                    onUnlink, onChangeMode,
-                )
+                Tab.LIVE -> shown.singleOrNull()?.let {
+                    key(it.peer.pubkey) { LiveTab(it.model, it.live, it.remote, choosingZone) { choosingZone = false } }
+                } ?: Mosaic(shown) { chosen = it.peer.pubkey }
+                Tab.CLIPS -> ClipsTab(shown.filter { it.seesClips }.map { ClipSource(it.model.remote, it.name, it.remote) })
+                Tab.SETTINGS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                    when (page) {
+                        null -> Index(cameras, viewer::add) { page = it }
+                        APPEARANCE -> AppearanceSettings()
+                        ABOUT -> AboutPage()
+                        PHONE -> Section {
+                            UpdateSwitch()
+                            PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
+                        }
+                        else -> cameras.find { it.peer.pubkey == page }?.let { camera ->
+                            CameraPage(
+                                camera,
+                                onChooseZone = {
+                                    chosen = camera.peer.pubkey
+                                    choosingZone = true
+                                    tab = Tab.LIVE
+                                },
+                                onUnlink = {
+                                    page = null
+                                    viewer.unlink(camera.peer)
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
         HorizontalDivider(Modifier.padding(top = 12.dp), color = Palette.line)
-        Row(Modifier.background(Color.White)) {
+        Row(Modifier.background(Palette.card)) {
             Tab.entries.filter { it != Tab.CLIPS || seesClips }.forEach {
-                val selected = it == tab
+                val current = it == tab
+                val color = if (current) Palette.accent else Palette.muted
                 Column(
-                    Modifier.weight(1f).heightIn(min = 60.dp).selectable(selected, role = Role.Tab) {
+                    Modifier.weight(1f).heightIn(min = 64.dp).selectable(current, role = Role.Tab) {
+                        // A second touch goes back to the index.
+                        page = null
                         tab = it
                         choosingZone = false
                     },
-                    Arrangement.Top, Alignment.CenterHorizontally,
+                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) Palette.accent else Color.Transparent))
-                    Text(
-                        stringResource(it.label), Modifier.padding(top = 18.dp),
-                        color = if (selected) Palette.accent else Palette.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    )
+                    Icon(painterResource(it.icon), null, Modifier.size(22.dp), tint = color)
+                    Text(stringResource(it.label), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -109,14 +194,92 @@ fun ViewerRoot(camera: Peer, onUnlink: () -> Unit, onChangeMode: () -> Unit, mod
 }
 
 @Composable
-private fun StatusPill(status: CameraStatus) {
-    val (text, background, color) = when {
-        status.recording != Recording.NONE -> Triple(R.string.state_recording, Color(0xFFFEE2E2), Color(0xFF991B1B))
-        status.armed -> Triple(R.string.state_armed, Color(0xFFDCFCE7), Palette.success)
-        else -> Triple(R.string.state_paused, Color(0xFFE7E5E4), Color(0xFF44403C))
+private fun Index(cameras: List<Linked>, onAdd: () -> Unit, onOpen: (String) -> Unit) = SettingsIndex(
+    cameras.map {
+        val status = it.status
+        val summary = if (status == null) stringResource(R.string.not_connected) else statusText(status) + " · ${status.lines}p"
+        Entry(R.drawable.ic_camera, it.name, summary) { onOpen(it.peer.pubkey) }
+    } + Entry(R.drawable.ic_plus, stringResource(R.string.add_camera), onClick = onAdd),
+    listOf(
+        Entry(R.drawable.ic_brush, stringResource(R.string.appearance)) { onOpen(APPEARANCE) },
+        Entry(R.drawable.ic_phone, stringResource(R.string.this_phone)) { onOpen(PHONE) },
+        Entry(R.drawable.ic_info, stringResource(R.string.about)) { onOpen(ABOUT) },
+    ),
+)
+
+@Composable
+private fun CameraPage(camera: Linked, onChooseZone: () -> Unit, onUnlink: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    val status = camera.status
+    val set: SetCamera = camera.model.remote::set
+    if (status == null) {
+        Note(stringResource(R.string.settings_offline))
+    } else {
+        WatchSettings(status, set, onChooseZone)
+        PictureSettings(status, set)
+        if (!status.can.allows(Permission.FULL)) Note(stringResource(R.string.limited_note))
     }
-    Text(
-        stringResource(text), Modifier.background(background, CircleShape).padding(horizontal = 10.dp, vertical = 6.dp),
-        color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+    Section(stringResource(R.string.mode_camera)) {
+        if (status != null) {
+            if (status.can.allows(Permission.FULL)) NameSetting(status, set)
+            val battery = if (status.charging) R.string.battery_charging else R.string.battery_not_charging
+            Note(stringResource(R.string.battery) + ": " + stringResource(battery, status.battery))
+            Note(stringResource(R.string.temperature) + ": " + "%.0f °C".format(status.temperature))
+        }
+        PlainButton(stringResource(R.string.unlink), Modifier.fillMaxWidth()) { asking = true }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        text = { Note(stringResource(R.string.unlink_question), color = Palette.text) },
+        confirmButton = { LinkButton(stringResource(R.string.unlink), color = Palette.danger, onClick = onUnlink) },
+        dismissButton = { LinkButton(stringResource(R.string.cancel)) { asking = false } },
     )
+}
+
+/** All the cameras at once. */
+@Composable
+private fun Mosaic(cameras: List<Linked>, onChoose: (Linked) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val columns = if (cameras.size <= 2) 1 else 2
+    cameras.chunked(columns).forEach { row ->
+        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
+            row.forEach { camera ->
+                key(camera.peer.pubkey) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(Palette.dark), Alignment.Center) {
+                        Tile(camera.model, camera.live, camera.remote, camera.name)
+                        Box(Modifier.fillMaxSize().clickable(onClickLabel = camera.name) { onChoose(camera) })
+                    }
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) = Text(
+    text,
+    Modifier.background(if (selected) Palette.soft else Palette.card, CircleShape)
+        .selectable(selected, role = Role.Tab, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+    color = if (selected) Palette.accent else Palette.muted,
+    fontSize = 13.sp,
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+)
+
+@Composable
+private fun StatusPill(status: CameraStatus) {
+    val color = when {
+        status.recording != io.github.oluengo.mimamori.clips.Recording.NONE -> Color(0xFFDC2626)
+        status.armed -> Color(0xFF16A34A)
+        else -> Color(0xFF8A8A84)
+    }
+    Row(
+        Modifier.background(Palette.card, CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
+        Arrangement.spacedBy(7.dp),
+        Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Text(statusText(status), color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

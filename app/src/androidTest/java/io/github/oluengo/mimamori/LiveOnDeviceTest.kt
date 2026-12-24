@@ -72,6 +72,19 @@ class LiveOnDeviceTest {
         waitFor("live video: ${viewer.state.value}") { viewer.state.value.live && viewer.state.value.lines == 720 }
         waitFor("the camera to count it") { CameraService.state.value.watching == 1 }
 
+        // Off screen: connected, but without video; and back.
+        onMain { viewer.show(false) }
+        Thread.sleep(12_000)
+        assertTrue(viewer.state.value.live && viewer.remote.state.value.connected)
+        val frames = java.util.concurrent.atomic.AtomicInteger()
+        viewer.screen = org.webrtc.VideoSink { frames.incrementAndGet() }
+        Thread.sleep(2000)
+        assertEquals(0, frames.get())
+        onMain { viewer.show(true) }
+        waitFor("video back on screen") { frames.get() > 5 }
+        assertTrue(viewer.state.value.live)
+        viewer.screen = null
+
         onMain { viewer.stop() }
         waitFor("the camera to rest") { CameraService.state.value.watching == 0 }
 

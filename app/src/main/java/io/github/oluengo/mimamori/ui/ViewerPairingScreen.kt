@@ -27,12 +27,12 @@ import io.github.oluengo.mimamori.ViewerState
 fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     (state as? ViewerState.Linked)?.let {
-        ViewerRoot(it.camera, model::unlink, onChangeMode)
+        ViewerRoot(it.cameras, model, onChangeMode)
         return
     }
     Screen {
         when (val current = state) {
-            is ViewerState.Scan -> Scan(current.error, model::connect, onChangeMode)
+            is ViewerState.Scan -> Scan(current.error, model::connect, onBack = model::back.takeIf { model.hasCameras }, onChangeMode)
             is ViewerState.Waiting -> Waiting(current, model::cancel)
             is ViewerState.Linked -> Unit
         }
@@ -40,7 +40,7 @@ fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel
 }
 
 @Composable
-private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onChangeMode: () -> Unit) {
+private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onBack: (() -> Unit)?, onChangeMode: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     Title(stringResource(R.string.connect_title))
     QrScanner(Modifier.fillMaxWidth().weight(1f), onCode)
@@ -54,7 +54,12 @@ private fun ColumnScope.Scan(error: ScanError?, onCode: (String) -> Unit, onChan
         Note(stringResource(text), color = Palette.danger)
     }
     PlainButton(stringResource(R.string.paste_code), Modifier.fillMaxWidth()) { onCode(clipboard.getText()?.text.orEmpty()) }
-    LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), onClick = onChangeMode)
+    if (onBack != null) {
+        BackHandler(onBack = onBack)
+        LinkButton(stringResource(R.string.back), Modifier.align(Alignment.CenterHorizontally), onClick = onBack)
+    } else {
+        LinkButton(stringResource(R.string.change_mode), Modifier.align(Alignment.CenterHorizontally), onClick = onChangeMode)
+    }
 }
 
 @Composable

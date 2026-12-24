@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,34 +37,6 @@ fun refusedText(reason: String): String =
 /** 18.4 MB, in the phone's language. */
 @Composable
 fun sizeText(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes)
-
-object Palette {
-    val background = Color(0xFFF6F6F4)
-    val text = Color(0xFF1C1C1A)
-    val muted = Color(0xFF5C5C58)
-    val line = Color(0xFFD8D8D3)
-    val accent = Color(0xFF1D4ED8)
-    val danger = Color(0xFFB91C1C)
-    val success = Color(0xFF166534)
-    val dark = Color(0xFF2B2D31)
-}
-
-@Composable
-fun MimamoriTheme(content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = lightColorScheme(
-        primary = Palette.accent,
-        background = Palette.background,
-        onBackground = Palette.text,
-        surface = Color.White,
-        onSurface = Palette.text,
-        error = Palette.danger,
-        secondaryContainer = Color(0xFFDBEAFE),
-        onSecondaryContainer = Palette.accent,
-        surfaceContainerHigh = Color.White,
-        outline = Color(0xFF8A8A84),
-    ),
-    content = content,
-)
 
 @Composable
 fun Screen(content: @Composable ColumnScope.() -> Unit) = Column(
@@ -104,7 +74,7 @@ fun PlainButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
     modifier.heightIn(min = 52.dp),
     shape = shape,
     border = BorderStroke(1.dp, Palette.line),
-    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Palette.text),
+    colors = ButtonDefaults.outlinedButtonColors(containerColor = Palette.card, contentColor = Palette.text),
     contentPadding = padding,
 ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 

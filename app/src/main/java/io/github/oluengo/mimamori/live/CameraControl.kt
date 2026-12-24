@@ -38,6 +38,8 @@ class CameraControl(
     private val scope: CoroutineScope,
     /** The camera has to stay open even if nobody watches, and in how many lines. */
     private val onNeed: (open: Boolean, lines: Int) -> Unit,
+    /** Whether a viewer needs the video now, or only the controls. */
+    private val onVideo: (viewer: String, on: Boolean) -> Unit,
     private val onLight: (torch: Boolean, night: Night) -> Unit,
     private val onChange: () -> Unit,
 ) {
@@ -59,6 +61,8 @@ class CameraControl(
     var clipCount = 0
         private set
     var clipBytes = 0L
+        private set
+    var lastMotion = 0L
         private set
 
     val recorder = Recorder(
@@ -139,7 +143,7 @@ class CameraControl(
         val type = text("t")
         val needed = when (type) {
             // Each value has its own.
-            "set", "stop" -> null
+            "set", "stop", "video" -> null
             "torch" -> Permission.NIGHT
             "thumb", "get" -> Permission.CLIPS
             else -> Permission.FULL
@@ -154,6 +158,7 @@ class CameraControl(
                 channels[viewer]?.send(message("thumb", "id" to JsonPrimitive(text("id")), "jpg" to JsonPrimitive(picture)).toString())
             }
             "get" -> send(viewer, text("id"), (order["n"] as? JsonPrimitive)?.intOrNull ?: return)
+            "video" -> onVideo(viewer, (order["on"] as? JsonPrimitive)?.booleanOrNull != false)
             "stop" -> transfers.remove(viewer)?.cancel()
             "del" -> scope.launch {
                 launch(Dispatchers.IO) { clips.delete(text("id")) }.join()
@@ -236,6 +241,7 @@ class CameraControl(
         clips.list().let { all ->
             clipCount = all.size
             clipBytes = all.sumOf { it.size }
+            lastMotion = all.firstOrNull { !it.byHand }?.start ?: 0
         }
     }
 
@@ -245,8 +251,21 @@ class CameraControl(
         channels.forEach { (viewer, channel) -> channel.send(status(viewer).toString()) }
     }
 
-    private fun status(viewer: String): JsonObject {
-        val can = permissions(viewer)
+    /** For this phone's own screens. */
+    fun ownStatus(): CameraStatus = CameraStatus.parse(status(setOf(Permission.FULL)))
+
+    fun setOwn(key: String, value: Any) {
+        val json = when (value) {
+            is Boolean -> JsonPrimitive(value)
+            is Number -> JsonPrimitive(value)
+            else -> JsonPrimitive(value.toString())
+        }
+        set(JsonObject(mapOf(key to json)), setOf(Permission.FULL))
+    }
+
+    private fun status(viewer: String) = status(permissions(viewer))
+
+    private fun status(can: Set<Permission>): JsonObject {
         val seesClips = can.allows(Permission.CLIPS)
         val phone = PhoneState.read(context)
         return message(

@@ -23,6 +23,7 @@ import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,8 @@ data class ServiceState(
     val recording: Boolean = false,
     val clips: Int = 0,
     val clipBytes: Long = 0,
+    /** When the last clip with movement began, or 0. */
+    val lastMotion: Long = 0,
 )
 
 /** Keeps the camera reachable with the screen off, and answers the approved viewers. */
@@ -55,6 +58,8 @@ class CameraService : Service() {
     private var control: CameraControl? = null
     private var triedUpdate = ""
     private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun attachBaseContext(context: Context) = super.attachBaseContext(Appearance.wrap(context))
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -99,7 +104,7 @@ class CameraService : Service() {
             onLeft = { control?.detach(it) },
         ).also { this.streamer = it }
         _state.value = ServiceState(running = true)
-        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::light, ::showControl)
+        control = CameraControl(applicationContext, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl)
         showControl()
         current = control
         relay = Relay(
@@ -150,6 +155,7 @@ class CameraService : Service() {
                 recording = control.recording != Recording.NONE,
                 clips = control.clipCount,
                 clipBytes = control.clipBytes,
+                lastMotion = control.lastMotion,
             )
         }
     }

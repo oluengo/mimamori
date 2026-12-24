@@ -58,29 +58,34 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** A camera whose clips are shown, and what it last said. */
+class ClipSource(val camera: RemoteCamera, val name: String, val state: RemoteState)
+
 @Composable
-fun ClipsTab(camera: RemoteCamera, state: RemoteState) {
-    state.download?.let {
-        Player(camera, it, state.connected && state.status?.can?.allows(Permission.FULL) == true)
+fun ClipsTab(sources: List<ClipSource>) {
+    sources.firstOrNull { it.state.download != null }?.let {
+        Player(it.camera, it.state.download!!, it.state.connected && it.state.status?.can?.allows(Permission.FULL) == true)
         return
     }
-    val clips = state.clips
-    if (clips.isNullOrEmpty()) {
+    val clips = sources.flatMap { source -> source.state.clips.orEmpty().map { source to it } }.sortedByDescending { it.second.start }
+    if (clips.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-            Note(stringResource(if (clips == null) R.string.loading_clips else R.string.no_clips), align = TextAlign.Center)
+            Note(stringResource(if (sources.all { it.state.clips == null }) R.string.loading_clips else R.string.no_clips), align = TextAlign.Center)
         }
         return
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Note(stringResource(R.string.clips_summary, clips.size, sizeText(clips.sumOf { it.size }))) }
-        items(clips, key = { it.id }) { clip ->
+        item { Note(stringResource(R.string.clips_summary, clips.size, sizeText(clips.sumOf { it.second.size }))) }
+        items(clips, key = { (source, clip) -> source.name + System.identityHashCode(source.camera) + clip.id }) { (source, clip) ->
+            val camera = source.camera
+            val state = source.state
             LaunchedEffect(clip.id, state.connected) { if (state.connected) camera.picture(clip.id) }
             Surface(
                 onClick = { camera.open(clip) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = state.connected,
                 shape = RoundedCornerShape(12.dp),
-                color = Color.White,
+                color = Palette.card,
                 border = BorderStroke(1.dp, Palette.line),
             ) {
                 Row(Modifier.padding(10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -95,7 +100,10 @@ fun ClipsTab(camera: RemoteCamera, state: RemoteState) {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(timeText(clip), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(if (clip.byHand) R.string.by_hand else R.string.motion), color = Palette.muted, fontSize = 12.sp)
+                        Text(
+                            listOfNotNull(source.name.takeIf { sources.size > 1 }, stringResource(if (clip.byHand) R.string.by_hand else R.string.motion)).joinToString(" · "),
+                            color = Palette.muted, fontSize = 12.sp,
+                        )
                         Text(sizeText(clip.size), color = Palette.muted, fontSize = 12.sp)
                     }
                 }
@@ -105,11 +113,15 @@ fun ClipsTab(camera: RemoteCamera, state: RemoteState) {
 }
 
 @Composable
-private fun timeText(clip: Clip): String {
+private fun timeText(clip: Clip) = whenText(clip.start)
+
+/** "Today 17:42", in the phone's language. */
+@Composable
+fun whenText(time: Long): String {
     val context = LocalContext.current
-    val time = DateUtils.formatDateTime(context, clip.start, DateUtils.FORMAT_SHOW_TIME)
-    val day = DateUtils.getRelativeTimeSpanString(clip.start, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_SHOW_WEEKDAY)
-    return "$day $time"
+    val hour = DateUtils.formatDateTime(context, time, DateUtils.FORMAT_SHOW_TIME)
+    val day = DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_SHOW_WEEKDAY)
+    return "$day $hour"
 }
 
 @Composable

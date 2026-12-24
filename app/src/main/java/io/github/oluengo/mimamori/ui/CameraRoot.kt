@@ -15,13 +15,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -32,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,10 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -55,7 +59,10 @@ import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.ServiceState
 import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.Tailscale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private fun canUseCamera(context: Context) =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -66,7 +73,9 @@ fun CameraRoot(onChangeMode: () -> Unit) {
     val context = LocalContext.current
     val store = remember { Store(context.applicationContext) }
     val service by CameraService.state.collectAsStateWithLifecycle()
-    var linking by rememberSaveable { mutableStateOf(store.viewers.isEmpty()) }
+    // Until somebody is linked, the code is what is needed.
+    var page by rememberSaveable { mutableStateOf(if (store.viewers.isEmpty()) Page.PEOPLE else Page.HOME) }
+    var cameFromIndex by rememberSaveable { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(false) }
 
     fun startIfPossible() {
@@ -90,42 +99,40 @@ fun CameraRoot(onChangeMode: () -> Unit) {
         onPauseOrDispose { }
     }
 
-    if (linking) {
-        BackHandler { linking = false }
-        CameraPairingScreen(onBack = { linking = false })
-    } else {
-        CameraHome(
-            service = service,
-            name = store.cameraName,
-            viewers = store.viewers.size,
-            onViewers = { linking = true },
-            onToggle = {
-                store.cameraOn = !service.running
-                when {
-                    service.running -> CameraService.stop(context)
-                    canUseCamera(context) -> CameraService.start(context)
-                    // After two refusals Android no longer shows the question.
-                    else -> openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                }
+    fun toggle() {
+        store.cameraOn = !service.running
+        when {
+            service.running -> CameraService.stop(context)
+            canUseCamera(context) -> CameraService.start(context)
+            // After two refusals Android no longer shows the question.
+            else -> openSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        }
+    }
+
+    when (page) {
+        Page.PEOPLE -> {
+            val back = { page = if (cameFromIndex) Page.INDEX else Page.HOME }
+            BackHandler(onBack = back)
+            CameraPairingScreen(onBack = back)
+        }
+        Page.HOME -> CameraHome(service, store.cameraName, onSettings = { page = Page.INDEX }, onToggle = ::toggle)
+        else -> CameraSettingsPages(
+            page, service, store,
+            onOpen = {
+                cameFromIndex = true
+                page = it
             },
+            onToggle = ::toggle,
             onChangeMode = onChangeMode,
         )
     }
 }
 
-private class Look(dark: Boolean) {
-    val background = if (dark) Color.Black else Palette.background
-    val card = if (dark) Color.Black else Color.White
-    val text = if (dark) Color(0xFFD4D4D0) else Palette.text
-    val muted = if (dark) Color(0xFFA3A39E) else Palette.muted
-    val line = if (dark) Color(0xFF2A2A2C) else Palette.line
-}
+private enum class Page { HOME, INDEX, PEOPLE, WATCH, PICTURE, PHONE, APPEARANCE, ABOUT }
 
 @Composable
-private fun CameraHome(service: ServiceState, name: String, viewers: Int, onViewers: () -> Unit, onToggle: () -> Unit, onChangeMode: () -> Unit) {
+private fun rememberPhone(): PhoneState {
     val context = LocalContext.current
-    var dark by rememberSaveable { mutableStateOf(false) }
-    val look = Look(dark)
     var phone by remember { mutableStateOf(PhoneState.read(context)) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -137,78 +144,150 @@ private fun CameraHome(service: ServiceState, name: String, viewers: Int, onView
         phone = PhoneState.read(context)
         onPauseOrDispose { }
     }
+    return phone
+}
 
-    Column(
-        Modifier.fillMaxSize().background(look.background).safeDrawingPadding().padding(horizontal = 22.dp, vertical = 16.dp),
-        Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.mode_camera) + " · " + name,
-                Modifier.weight(1f).semantics { heading() },
-                color = look.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-            )
-            IconButton({ dark = !dark }) { Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.dark_mode), tint = look.text) }
+@Composable
+private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Unit, onToggle: () -> Unit) = Screen {
+    val phone = rememberPhone()
+    val hasTailscale by produceState(true) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { Tailscale.address() != null }
+            delay(5000)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
-            UpdateNotice()
-            val status = when {
-                !service.running -> R.string.state_off
-                service.cameraError -> R.string.state_camera_error
-                service.recording -> R.string.state_recording
-                service.armed -> R.string.state_armed
-                service.watching > 0 -> R.string.state_live
-                else -> R.string.state_ready
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Title(name, 24) }
+        IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.tab_settings), tint = Palette.text) }
+    }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+        UpdateNotice()
+        val status = when {
+            !service.running -> R.string.state_off
+            service.cameraError -> R.string.state_camera_error
+            service.recording -> R.string.state_recording
+            service.armed -> R.string.state_armed
+            else -> R.string.state_paused
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Palette.soft, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 26.dp),
+            Arrangement.spacedBy(10.dp),
+            Alignment.CenterHorizontally,
+        ) {
+            Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(44.dp), tint = Palette.accent)
+            Title(stringResource(status), 22, TextAlign.Center)
+            val detail = when {
+                !service.running -> stringResource(R.string.off_note)
+                !service.armed && !service.recording -> stringResource(R.string.paused_note)
+                service.lastMotion != 0L -> stringResource(R.string.last_motion, whenText(service.lastMotion))
+                else -> stringResource(R.string.watch_note)
             }
-            Fact(look, stringResource(R.string.state), stringResource(status))
-            if (service.running) {
-                Fact(look, stringResource(R.string.watching_now), service.watching.toString())
-                Fact(look, stringResource(R.string.clips), "${service.clips} · ${sizeText(service.clipBytes)}")
-                Fact(look, stringResource(R.string.citrine_relay), stringResource(if (service.relayUp) R.string.relay_on else R.string.relay_off))
-            }
+            Note(detail, align = TextAlign.Center)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Fact(stringResource(R.string.watching_now), if (service.watching == 0) stringResource(R.string.nobody) else service.watching.toString())
+            Fact(stringResource(R.string.clips), "${service.clips} · ${sizeText(service.clipBytes)}")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val battery = if (phone.charging) R.string.battery_charging else R.string.battery_not_charging
-            Fact(look, stringResource(R.string.battery), stringResource(battery, phone.level))
-            Fact(look, stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
-            UpdateSwitch(look.text, look.muted, look.card, look.line)
-            if (!phone.unrestricted) {
-                PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
-                    @SuppressLint("BatteryLife")
-                    val action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-                    openSettings(context, action)
-                }
-            }
-            if (!phone.canAutostart) {
-                PlainButton(stringResource(R.string.autostart), Modifier.fillMaxWidth()) {
-                    Toast.makeText(context, R.string.autostart_hint, Toast.LENGTH_LONG).show()
-                    openSettings(context, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                }
-            }
+            Fact(stringResource(R.string.battery), stringResource(battery, phone.level))
+            Fact(stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
         }
-        Text(stringResource(R.string.camera_home_note), color = look.muted, fontSize = 12.sp, lineHeight = 17.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PlainButton(stringResource(R.string.viewers_button, viewers), Modifier.weight(1f), onViewers)
-            if (service.running) {
-                MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.weight(1f)) {
-                    CameraService.current?.setArmed(!service.armed)
-                }
-            } else {
-                MainButton(stringResource(R.string.start_camera), Modifier.weight(1f), onToggle)
-            }
+        if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
+        if (!hasTailscale) Health(false, stringResource(R.string.tailscale_down))
+    }
+    if (service.running) {
+        MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.fillMaxWidth()) {
+            CameraService.current?.setArmed(!service.armed)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinkButton(stringResource(R.string.change_mode), Modifier.weight(1f), look.muted, onChangeMode)
-            if (service.running) LinkButton(stringResource(R.string.stop_camera), Modifier.weight(1f), look.muted, onToggle)
-        }
+    } else {
+        MainButton(stringResource(R.string.start_camera), Modifier.fillMaxWidth(), onToggle)
     }
 }
 
 @Composable
-private fun Fact(look: Look, name: String, value: String) = Surface(
-    Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), look.card, border = BorderStroke(1.dp, look.line),
+private fun RowScope.Fact(name: String, value: String) = Surface(
+    Modifier.weight(1f), RoundedCornerShape(12.dp), Palette.card, border = BorderStroke(1.dp, Palette.line),
 ) {
-    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
-        Text(name, color = look.muted, fontSize = 14.sp)
-        Text(value, Modifier.weight(1f), color = look.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+    Column(Modifier.padding(12.dp), Arrangement.spacedBy(4.dp)) {
+        Text(name, color = Palette.muted, fontSize = 12.sp)
+        Text(value, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Health(good: Boolean, text: String) = Row(Modifier, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(8.dp).background(if (good) Color(0xFF16A34A) else Color(0xFFDC2626), CircleShape))
+    Text(text, color = if (good) Palette.muted else Palette.danger, fontSize = 13.sp)
+}
+
+@Composable
+private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store, onOpen: (Page) -> Unit, onToggle: () -> Unit, onChangeMode: () -> Unit) {
+    val context = LocalContext.current
+    val back = { onOpen(if (page == Page.INDEX) Page.HOME else Page.INDEX) }
+    BackHandler(onBack = back)
+    // Asked again now and then: a viewer may be changing it too.
+    val status by produceState(CameraService.current?.ownStatus(), service) {
+        while (true) {
+            value = CameraService.current?.ownStatus()
+            delay(1000)
+        }
+    }
+    val set: SetCamera = { key, value -> CameraService.current?.setOwn(key, value) }
+    Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
+        val title = when (page) {
+            Page.WATCH -> R.string.watch_settings
+            Page.PICTURE -> R.string.picture_settings
+            Page.PHONE -> R.string.this_phone
+            Page.APPEARANCE -> R.string.appearance
+            Page.ABOUT -> R.string.about
+            else -> R.string.tab_settings
+        }
+        PageHeader(stringResource(title), back)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+            val current = status
+            when (page) {
+                Page.WATCH -> if (current == null) Note(stringResource(R.string.start_first)) else WatchSettings(current, set, null)
+                Page.PICTURE -> if (current == null) Note(stringResource(R.string.start_first)) else PictureSettings(current, set)
+                Page.APPEARANCE -> AppearanceSettings()
+                Page.ABOUT -> AboutPage()
+                Page.PHONE -> {
+                    val phone = rememberPhone()
+                    Section {
+                        if (current != null) NameSetting(current, set)
+                        UpdateSwitch()
+                    }
+                    if (!phone.unrestricted || !phone.canAutostart) Section {
+                        if (!phone.unrestricted) PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
+                            @SuppressLint("BatteryLife")
+                            val action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                            openSettings(context, action)
+                        }
+                        if (!phone.canAutostart) PlainButton(stringResource(R.string.autostart), Modifier.fillMaxWidth()) {
+                            Toast.makeText(context, R.string.autostart_hint, Toast.LENGTH_LONG).show()
+                            openSettings(context, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                        }
+                    }
+                    Section {
+                        PlainButton(stringResource(if (service.running) R.string.stop_camera else R.string.start_camera), Modifier.fillMaxWidth(), onToggle)
+                        PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
+                    }
+                    Note(stringResource(R.string.camera_home_note))
+                }
+                else -> SettingsIndex(
+                    listOf(Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, store.viewers.size)) { onOpen(Page.PEOPLE) }),
+                    listOf(
+                        Entry(R.drawable.ic_shield, stringResource(R.string.watch_settings), current?.let { stringResource(R.string.sensitivity, it.sensitivity) }) { onOpen(Page.WATCH) },
+                        Entry(R.drawable.ic_image, stringResource(R.string.picture_settings), current?.let { "${it.lines}p" }) { onOpen(Page.PICTURE) },
+                    ),
+                    listOf(
+                        Entry(R.drawable.ic_brush, stringResource(R.string.appearance)) { onOpen(Page.APPEARANCE) },
+                        Entry(R.drawable.ic_phone, stringResource(R.string.this_phone)) { onOpen(Page.PHONE) },
+                        Entry(R.drawable.ic_info, stringResource(R.string.about)) { onOpen(Page.ABOUT) },
+                    ),
+                )
+            }
+        }
     }
 }
 

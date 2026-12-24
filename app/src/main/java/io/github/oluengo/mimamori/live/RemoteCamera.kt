@@ -49,7 +49,34 @@ data class CameraStatus(
     val battery: Int,
     val charging: Boolean,
     val temperature: Float,
-)
+) {
+    companion object {
+        fun parse(json: JsonObject): CameraStatus {
+            fun value(key: String) = json.getValue(key).jsonPrimitive.content
+            return CameraStatus(
+                name = value("name"),
+                armed = value("armed").toBoolean(),
+                byHand = value("hand").toBoolean(),
+                recording = Recording.valueOf(value("rec")),
+                recordingSince = SystemClock.elapsedRealtime() - value("recMs").toLong(),
+                lines = value("lines").toInt(),
+                sensitivity = value("sens").toInt(),
+                ignoredZone = value("zone").toULong(16).toLong(),
+                // Older cameras do not say.
+                can = json["can"]?.let { can -> Permission.parse(can.jsonPrimitive.content) } ?: setOf(Permission.FULL),
+                hasTorch = json["hasTorch"]?.jsonPrimitive?.content == "true",
+                torch = json["torch"]?.jsonPrimitive?.content == "true",
+                night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,
+                nightNow = json["nightNow"]?.jsonPrimitive?.content == "true",
+                clips = value("clips").toInt(),
+                bytes = value("bytes").toLong(),
+                battery = value("battery").toInt(),
+                charging = value("charging").toBoolean(),
+                temperature = value("temp").toFloat(),
+            )
+        }
+    }
+}
 
 /** A clip on its way here; [file] once it is complete. */
 data class Download(val clip: Clip, val received: Long = 0, val file: File? = null, val failed: Boolean = false)
@@ -65,7 +92,8 @@ data class RemoteState(
 
 /** Viewer side of the controls. Main thread. */
 class RemoteCamera(app: Application) {
-    private val folder = File(app.cacheDir, "clips").apply { mkdirs() }
+    private val cache = File(app.cacheDir, "clips")
+    private var folder = cache
     private val writer = Executors.newSingleThreadExecutor()
     private var channel: ControlChannel? = null
     private val asked = mutableSetOf<String>()
@@ -76,14 +104,34 @@ class RemoteCamera(app: Application) {
     private var received = 0L
     private var reportedAt = 0L
 
+    /** When it last said something, on [SystemClock.elapsedRealtime]; 0 if not in this connection. */
+    var heardAt = 0L
+        private set
+    private var video = true
+
     private val _state = MutableStateFlow(RemoteState())
     val state = _state.asStateFlow()
+
+    /** Each camera keeps its watched clips apart. */
+    fun use(camera: String) {
+        folder = File(cache, camera.take(16)).apply { mkdirs() }
+    }
+
+    fun video(on: Boolean) {
+        video = on
+        order("video", "on" to JsonPrimitive(on))
+    }
 
     fun attach(channel: org.webrtc.DataChannel) {
         this.channel?.close()
         this.channel = ControlChannel(
             channel,
-            onOpen = { WebRtc.onMain { _state.update { it.copy(connected = true) } } },
+            onOpen = {
+                WebRtc.onMain {
+                    _state.update { it.copy(connected = true) }
+                    if (!video) video(false)
+                }
+            },
             onText = { WebRtc.onMain { receive(it) } },
             onBytes = ::receivePiece,
         )
@@ -92,6 +140,7 @@ class RemoteCamera(app: Application) {
     fun detach() {
         channel?.close()
         channel = null
+        heardAt = 0
         asked.clear()
         val lost = _state.value.download?.takeIf { it.file == null }
         if (lost != null) abandon()
@@ -183,34 +232,13 @@ class RemoteCamera(app: Application) {
     }
 
     private fun receive(text: String) {
+        heardAt = SystemClock.elapsedRealtime()
         runCatching {
             val json = Json.parseToJsonElement(text).jsonObject
             fun value(key: String) = json.getValue(key).jsonPrimitive.content
             when (value("t")) {
                 "status" -> _state.update {
-                    it.copy(
-                        status = CameraStatus(
-                            name = value("name"),
-                            armed = value("armed").toBoolean(),
-                            byHand = value("hand").toBoolean(),
-                            recording = Recording.valueOf(value("rec")),
-                            recordingSince = SystemClock.elapsedRealtime() - value("recMs").toLong(),
-                            lines = value("lines").toInt(),
-                            sensitivity = value("sens").toInt(),
-                            ignoredZone = value("zone").toULong(16).toLong(),
-                            // Older cameras do not say.
-                            can = json["can"]?.let { can -> Permission.parse(can.jsonPrimitive.content) } ?: setOf(Permission.FULL),
-                            hasTorch = json["hasTorch"]?.jsonPrimitive?.content == "true",
-                            torch = json["torch"]?.jsonPrimitive?.content == "true",
-                            night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,
-                            nightNow = json["nightNow"]?.jsonPrimitive?.content == "true",
-                            clips = value("clips").toInt(),
-                            bytes = value("bytes").toLong(),
-                            battery = value("battery").toInt(),
-                            charging = value("charging").toBoolean(),
-                            temperature = value("temp").toFloat(),
-                        ),
-                    )
+                    it.copy(status = CameraStatus.parse(json))
                 }
                 "motion" -> {
                     val sides = (json["box"] as? JsonArray)?.map { it.jsonPrimitive.float }

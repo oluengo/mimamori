@@ -137,7 +137,7 @@ private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon
     modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f).semantics { selected = active },
     enabled = enabled,
     shape = RoundedCornerShape(12.dp),
-    color = if (active) Color(0xFFFEF3C7) else Color.White,
+    color = if (active) Color(0x40F59E0B) else Palette.card,
     border = BorderStroke(1.dp, if (active) Color(0xFFF59E0B) else Palette.line),
 ) {
     Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -162,7 +162,7 @@ private fun BoxScope.Tags(live: LiveState, recordingSince: Long?, night: Boolean
         }
         Text(
             "REC " + durationText((now - recordingSince).coerceAtLeast(0)),
-            Modifier.align(Alignment.TopEnd).padding(12.dp).tag(Palette.danger),
+            Modifier.align(Alignment.TopEnd).padding(12.dp).tag(Color(0xFFB91C1C)),
             color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
         )
     }
@@ -174,6 +174,21 @@ fun durationText(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 6
 
 private fun Modifier.tag(color: Color = Color.Black.copy(alpha = .55f)) =
     background(color, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
+
+/** One camera among several. */
+@Composable
+fun BoxScope.Tile(model: LiveModel, live: LiveState, remote: RemoteState, name: String) {
+    Box {
+        Picture(model) {}
+        if (live.live) remote.motion?.let { Moving(it) }
+    }
+    if (!live.live) Problem(live)
+    val status = remote.status?.takeIf { remote.connected && live.live }
+    Text(name, Modifier.align(Alignment.BottomStart).padding(8.dp).tag(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    if (status != null && status.recording != Recording.NONE) {
+        Text("REC", Modifier.align(Alignment.TopEnd).padding(8.dp).tag(Color(0xFFB91C1C)), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 private fun Problem(state: LiveState) {
