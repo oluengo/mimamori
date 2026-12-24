@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+Update both phones.
+
+- Fixed: the live view never connected through Tailscale, only stayed on "Connecting…".
+- If the camera answers but its video does not arrive, the viewer now says so.
+
 ## 0.2.0
 
 Live view. Update both phones. There are no recordings or alerts yet.

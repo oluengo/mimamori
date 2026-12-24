@@ -75,4 +75,5 @@
     <string name="live_connecting">Connecting…</string>
     <string name="live_slow">The camera is not answering. Check that Mimamori is running on the other phone.</string>
     <string name="live_denied">The camera no longer accepts this viewer. Unlink and scan the QR again.</string>
+    <string name="live_no_video">The camera answers, but its video does not get here. Check that Tailscale is on in both phones.</string>
 </resources>

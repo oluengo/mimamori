@@ -121,7 +121,7 @@ class CameraStreamer(
         override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
             // The offer travels with all its addresses inside, in one message.
             if (state == PeerConnection.IceGatheringState.COMPLETE) WebRtc.onMain {
-                val sdp = session.connection?.localDescription?.description
+                val sdp = session.connection?.localDescription?.description?.let(WebRtc::addresses)
                 if (session.isCurrent() && sdp != null && session.offer == null) {
                     session.offer = sdp
                     send(session.viewer, session.nonce, Pairing.LIVE_OFFER, sdp)

@@ -38,6 +38,8 @@ data class LiveState(
     val refused: String? = null,
     /** It has been trying for a while. */
     val slow: Boolean = false,
+    /** The camera answers, whether or not its video gets here. */
+    val answered: Boolean = false,
     /** 720 for 720p. */
     val lines: Int = 0,
     val delayMs: Int? = null,
@@ -57,6 +59,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private var connection: PeerConnection? = null
     private var nonce = ""
     private var answer: String? = null
+    private var answered = false
     private var openedAt = 0L
     private var attemptAt = 0L
     private var askedAt = 0L
@@ -73,6 +76,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         if (relay != null) return
         camera = to
         openedAt = now()
+        answered = false
         _state.value = LiveState()
         newAttempt()
         relay = Relay(
@@ -109,7 +113,8 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.denied) return
         val live = frameAt != 0L && now - frameAt < FRAME_TIMEOUT
         if (live) openedAt = now
-        _state.update { it.copy(live = live, lines = frameLines, slow = now - openedAt > 12_000) }
+        if (connection != null) answered = true
+        _state.update { it.copy(live = live, lines = frameLines, slow = now - openedAt > 12_000, answered = answered) }
         when {
             live -> measureDelay()
             // The picture stopped, or this attempt went nowhere: begin again.
@@ -167,7 +172,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         val observer = object : ConnectionObserver() {
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
                 if (state == PeerConnection.IceGatheringState.COMPLETE) WebRtc.onMain {
-                    val sdp = connection?.takeIf { session == nonce }?.localDescription?.description
+                    val sdp = connection?.takeIf { session == nonce }?.localDescription?.description?.let(WebRtc::addresses)
                     if (sdp != null && answer == null) {
                         answer = sdp
                         send(Pairing.LIVE_ANSWER, sdp)

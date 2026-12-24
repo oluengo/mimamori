@@ -92,7 +92,7 @@ private fun problem(state: LiveState): String {
         state.denied -> stringResource(R.string.live_denied)
         state.relayDown -> stringResource(R.string.viewer_relay_down)
         refused != null -> refusedText(refused)
-        state.slow -> stringResource(R.string.live_slow)
+        state.slow -> stringResource(if (state.answered) R.string.live_no_video else R.string.live_slow)
         else -> stringResource(R.string.live_connecting)
     }
 }

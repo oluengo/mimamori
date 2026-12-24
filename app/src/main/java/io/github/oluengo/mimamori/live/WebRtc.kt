@@ -3,6 +3,7 @@ package io.github.oluengo.mimamori.live
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -20,6 +21,13 @@ object WebRtc {
     private val main = Handler(Looper.getMainLooper())
     private var initialized = false
 
+    /** For the device tests: offer only the Tailscale address, as when the phones are far apart. */
+    @VisibleForTesting var onlyTailscale = false
+
+    fun addresses(sdp: String): String = if (!onlyTailscale) sdp else {
+        sdp.lines().filter { !it.startsWith("a=candidate") || " 100." in it }.joinToString("\r\n")
+    }
+
     fun onMain(action: () -> Unit) {
         main.post(action)
     }
@@ -32,6 +40,9 @@ object WebRtc {
             initialized = true
         }
         return PeerConnectionFactory.builder()
+            // Its network monitor ties each socket to one network. Tailscale does not let apps go
+            // around it, so that failed and its address was never offered.
+            .setOptions(PeerConnectionFactory.Options().apply { disableNetworkMonitor = true })
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext))
             .createPeerConnectionFactory()

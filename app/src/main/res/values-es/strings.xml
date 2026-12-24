@@ -74,4 +74,5 @@
     <string name="live_connecting">Conectando…</string>
     <string name="live_slow">La cámara no responde. Comprueba que Mimamori está en marcha en el otro móvil.</string>
     <string name="live_denied">La cámara ya no acepta este visor. Desvincula y escanea el QR otra vez.</string>
+    <string name="live_no_video">La cámara responde, pero el vídeo no llega. Comprueba que Tailscale está encendido en los dos móviles.</string>
 </resources>
