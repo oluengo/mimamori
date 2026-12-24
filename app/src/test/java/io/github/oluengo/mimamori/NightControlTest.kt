@@ -20,7 +20,9 @@ class NightControlTest {
 
         private fun automatic(): Exposure {
             val wanted = 110.0 / light * 1e9
-            return if (wanted >= limit.total) limit else Exposure((wanted / 100).toLong().coerceIn(1, 66_000_000), 100)
+            if (wanted >= limit.total) return limit
+            val time = (wanted / 100).toLong().coerceIn(1, limit.timeNs)
+            return Exposure(time, (wanted / time).toInt())
         }
 
         fun wait(seconds: Int, mode: Night = Night.AUTO): Float {
