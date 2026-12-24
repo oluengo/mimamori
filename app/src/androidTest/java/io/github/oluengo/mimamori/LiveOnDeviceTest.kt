@@ -58,7 +58,7 @@ class LiveOnDeviceTest {
         // The activity is gone; only the service is left, as with the screen off.
         lateinit var viewer: LiveModel
         onMain { viewer = LiveModel(app).also { it.start(camera) } }
-        waitFor("live video: ${viewer.state.value}") { viewer.state.value.live && viewer.state.value.lines > 0 }
+        waitFor("live video: ${viewer.state.value}") { viewer.state.value.live && viewer.state.value.lines == 720 }
         waitFor("the camera to count it") { CameraService.state.value.watching == 1 }
 
         onMain { viewer.stop() }

@@ -108,7 +108,8 @@ private fun Picture(model: LiveModel) {
                 model.screen = this
             }
         },
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        // No fixed size: the view takes the shape of the picture, so nothing is cropped.
+        modifier = Modifier.semantics { contentDescription = label },
         onRelease = {
             model.screen = null
             it.release()

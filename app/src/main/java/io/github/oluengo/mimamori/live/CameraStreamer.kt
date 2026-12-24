@@ -7,6 +7,7 @@ import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
 import org.webrtc.EglBase
 import org.webrtc.PeerConnection
+import org.webrtc.RtpParameters
 import org.webrtc.RtpTransceiver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
@@ -59,7 +60,11 @@ class CameraStreamer(
             track,
             RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY),
         ).sender
-        sender.parameters = sender.parameters.apply { encodings.forEach { it.maxBitrateBps = MAX_BITRATE } }
+        sender.parameters = sender.parameters.apply {
+            encodings.forEach { it.maxBitrateBps = MAX_BITRATE }
+            // On a slow connection, fewer frames rather than a blurry picture.
+            degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+        }
         connection.createOffer(
             SdpResult(onCreated = { if (session.isCurrent()) connection.setLocalDescription(SdpResult(), it) }),
             org.webrtc.MediaConstraints(),
