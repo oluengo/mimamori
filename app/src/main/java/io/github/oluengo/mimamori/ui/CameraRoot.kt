@@ -198,7 +198,7 @@ private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Un
             Fact(stringResource(R.string.clips), "${service.clips} · ${sizeText(service.clipBytes)}")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Fact(stringResource(R.string.battery), stringResource(R.string.battery_not_charging, phone.level) + if (phone.charging) " ⚡" else "")
+            Fact(stringResource(R.string.battery), "${phone.level} %" + if (phone.charging) " ⚡" else "")
             Fact(stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
         }
         if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))

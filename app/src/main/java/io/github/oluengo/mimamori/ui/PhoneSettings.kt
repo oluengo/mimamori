@@ -80,7 +80,7 @@ fun AppearanceSettings() {
         }
     }
     Section(stringResource(R.string.language)) {
-        Segments(listOf(null to stringResource(R.string.automatic), "ca" to "Català", "es" to "Español", "en" to "English"), language) {
+        Segments(listOf(null to stringResource(R.string.automatic), "ca" to "CA", "es" to "ES", "en" to "EN"), language) {
             language = it
             Appearance.setLanguage(context, store, it)
             if (Build.VERSION.SDK_INT < 33) (context as? Activity)?.recreate()
