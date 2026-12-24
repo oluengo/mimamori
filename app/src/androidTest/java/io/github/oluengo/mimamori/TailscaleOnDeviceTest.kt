@@ -39,9 +39,12 @@ class TailscaleOnDeviceTest {
 
     @After fun reset() {
         WebRtc.onlyTailscale = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            app.startService(Intent(app, TestVpn::class.java).setAction(TestVpn.STOP))
+            waitFor("the VPN to stop") { Tailscale.address() == null }
+        }
         CameraService.stop(app)
-        app.stopService(Intent(app, TestVpn::class.java))
-        waitFor("everything to stop") { !CameraService.state.value.running && Tailscale.address() == null }
+        waitFor("everything to stop") { !CameraService.state.value.running }
         store.mode = null
         store.viewers = emptyList()
     }
