@@ -77,6 +77,8 @@ class WebViewerOnDeviceTest {
 
         waitFor("the browser to ask") { pairing.state.value.request != null }
         assertEquals(true, pairing.state.value.request!!.name.startsWith("Chrome"))
+        // As a person would: with time for the number to be read on the other side.
+        Thread.sleep(3000)
         onMain { pairing.approve(setOf(Permission.FULL)) }
         waitFor("the browser to watch") { CameraService.state.value.watching == 1 }
         waitFor("a recording") { CameraService.state.value.recording }
