@@ -34,8 +34,8 @@ class SettingsOnDeviceTest {
     private val prefs = app.getSharedPreferences("mimamori", Context.MODE_PRIVATE)
 
     @Before fun prepare() {
-        store.viewers = listOf(Peer("ab".repeat(32), "Anna", permissions = setOf(Permission.WATCH)))
-        store.cameras = listOf(Peer("cd".repeat(32), "Salon", "ws://127.0.0.1:4869"))
+        store.viewers = listOf(Peer("c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5", "Anna", permissions = setOf(Permission.WATCH)))
+        store.cameras = listOf(Peer("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798", "Salon", "ws://127.0.0.1:4869"))
         store.cameraOn = false
         store.updateAsked = true
         store.autoUpdate = false
