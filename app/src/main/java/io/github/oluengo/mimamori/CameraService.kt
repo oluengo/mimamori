@@ -133,6 +133,8 @@ class CameraService : Service() {
 
     /** Once a day; installs only if it will not cut anything and the camera can come back by itself. */
     private suspend fun update() {
+        // What was found by hand is also installed by hand.
+        if (!store.autoUpdate) return
         Updater.check(this, hours = 24)
         val release = Updater.state.value.available ?: return
         if (Updater.canInstallAlone(this) && Settings.canDrawOverlays(this)) {

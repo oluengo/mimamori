@@ -83,4 +83,21 @@ fun UpdateSwitch() {
         store.updateCheckedAt = 0
         if (!it) Updater.turnedOff()
     }
+    val scope = rememberCoroutineScope()
+    val state by Updater.state.collectAsStateWithLifecycle()
+    var busy by remember { mutableStateOf(false) }
+    /** Whether GitHub answered, once asked from here. */
+    var answered by remember { mutableStateOf<Boolean?>(null) }
+    UpdateNotice()
+    if (state.available == null) {
+        PlainButton(stringResource(if (busy) R.string.looking else R.string.look_now), Modifier.fillMaxWidth()) {
+            if (!busy) scope.launch {
+                busy = true
+                answered = null
+                answered = Updater.checkNow(context)
+                busy = false
+            }
+        }
+        answered?.let { Note(stringResource(if (it) R.string.up_to_date else R.string.look_failed), color = if (it) Palette.muted else Palette.danger) }
+    }
 }

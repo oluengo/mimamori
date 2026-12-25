@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- "Look now" button for updates, in "This phone". It works even with automatic updates turned off.
+
 ## 0.7.0
 
 Update both phones.

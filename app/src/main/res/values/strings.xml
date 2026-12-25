@@ -229,4 +229,8 @@
     <string name="tailscale_up">Tailscale is connected</string>
     <string name="web_viewer">Web viewer</string>
     <string name="web_viewer_note">To see it from a browser. The camera also listens on public relays, with encrypted messages; the video goes straight to the browser.</string>
+    <string name="look_now">Look now</string>
+    <string name="looking">Looking…</string>
+    <string name="up_to_date">You have the latest version.</string>
+    <string name="look_failed">Could not look. Check the connection.</string>
 </resources>

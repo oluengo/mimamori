@@ -228,4 +228,8 @@
     <string name="tailscale_up">Tailscale connectat</string>
     <string name="web_viewer">Visor web</string>
     <string name="web_viewer_note">Per veure-la des d’un navegador. La càmera escolta també en relés públics, amb missatges xifrats; el vídeo va directe al navegador.</string>
+    <string name="look_now">Buscar ara</string>
+    <string name="looking">Buscant…</string>
+    <string name="up_to_date">Tens l’última versió.</string>
+    <string name="look_failed">No s’ha pogut buscar. Comprova la connexió.</string>
 </resources>

@@ -228,4 +228,8 @@
     <string name="tailscale_up">Tailscale conectado</string>
     <string name="web_viewer">Visor web</string>
     <string name="web_viewer_note">Para verla desde un navegador. La cámara escucha también en relés públicos, con mensajes cifrados; el vídeo va directo al navegador.</string>
+    <string name="look_now">Buscar ahora</string>
+    <string name="looking">Buscando…</string>
+    <string name="up_to_date">Tienes la última versión.</string>
+    <string name="look_failed">No se ha podido buscar. Comprueba la conexión.</string>
 </resources>

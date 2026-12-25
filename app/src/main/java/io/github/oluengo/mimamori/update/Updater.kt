@@ -55,13 +55,23 @@ object Updater {
 
     /** Asks GitHub, unless it did so less than [hours] ago or it is turned off. */
     suspend fun check(context: Context, hours: Int) {
+        if (!Store(context).autoUpdate) return
+        look(context, hours)
+    }
+
+    /** By hand, even if it is turned off. False if GitHub could not be asked. */
+    suspend fun checkNow(context: Context): Boolean = look(context, hours = null)
+
+    private suspend fun look(context: Context, hours: Int?): Boolean {
         val store = Store(context)
         // Test builds have another signature and could never be updated from the releases.
-        if (BuildConfig.DEBUG || !store.autoUpdate || _state.value.progress != null) return
+        if (BuildConfig.DEBUG || _state.value.progress != null) return true
         val now = System.currentTimeMillis()
-        if (now - store.updateCheckedAt in 0 until hours * HOUR && _state.value.available == null) return
-        if (_state.value.available != null && now - store.updateCheckedAt in 0 until HOUR) return
-        try {
+        if (hours != null) {
+            val wait = if (_state.value.available == null) hours * HOUR else HOUR
+            if (now - store.updateCheckedAt in 0 until wait) return true
+        }
+        return try {
             val text = withContext(Dispatchers.IO) {
                 client.newCall(Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").build()).execute().use {
                     if (!it.isSuccessful) throw IOException("GitHub answered ${it.code}")
@@ -69,9 +79,11 @@ object Updater {
                 }
             }
             store.updateCheckedAt = now
-            _state.update { it.copy(available = newest(text, BuildConfig.VERSION_NAME)) }
+            _state.update { it.copy(available = newest(text, BuildConfig.VERSION_NAME), failed = false) }
+            true
         } catch (e: Exception) {
             Log.w("Mimamori", "Cannot look for updates", e)
+            false
         }
     }
 
