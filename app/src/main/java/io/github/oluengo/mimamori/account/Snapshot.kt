@@ -42,6 +42,7 @@ data class CameraInfo(val settings: Map<String, String>, val people: List<Peer>)
                 "sens" to status.sensitivity.toString(),
                 "zone" to status.ignoredZone.toULong().toString(16),
                 "night" to status.night.name,
+                "web" to (status.web == true).toString(),
             ),
             people,
         )

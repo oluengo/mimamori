@@ -3,7 +3,7 @@ name: Device tests
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'ci/**', '*.kts', '.github/workflows/device.yml']
+    paths: ['app/**', 'ci/**', 'web/**', '*.kts', '.github/workflows/device.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,13 @@ jobs:
         run: |
           npm install --no-save --prefix ci ws@8
           nohup node ci/relay.mjs > relay.log 2>&1 &
+          nohup node ci/relay.mjs 4870 > relay2.log 2>&1 &
+      - name: Web viewer
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          nohup node test/e2e.mjs > ../web.log 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -37,6 +44,9 @@ jobs:
           script: |
             adb logcat -c
             adb reverse tcp:4869 tcp:4869
-            ./gradlew --no-daemon connectedDebugAndroidTest || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
+            adb reverse tcp:4870 tcp:4870
+            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.web=yes || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
+      - if: always()
+        run: cat web.log
       - if: failure()
         run: cat relay.log; find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+Update both phones.
+
+- Web viewer: see your cameras from a browser, at oluengo.github.io/mimamori/live. Enter with the same Nostr account; the camera asks to approve each browser once. Off by default: turn it on in each camera's settings.
+
 ## 0.6.1
 
 Update both phones.

@@ -19,9 +19,9 @@ import androidx.core.content.ContextCompat
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.CameraControl
 import io.github.oluengo.mimamori.live.CameraStreamer
+import io.github.oluengo.mimamori.nostr.CameraRelays
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
-import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.unhex
 import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.update.Updater
@@ -55,7 +55,7 @@ class CameraService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val store by lazy { Store(this) }
     private val privateKey by lazy { store.privateKey(Mode.CAMERA) }
-    private var relay: Relay? = null
+    private var relays: CameraRelays? = null
     private var streamer: CameraStreamer? = null
     private var control: CameraControl? = null
     private var triedUpdate = ""
@@ -75,7 +75,7 @@ class CameraService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (relay == null) open()
+        if (relays == null) open()
         return START_STICKY
     }
 
@@ -109,14 +109,13 @@ class CameraService : Service() {
         control = CameraControl(this, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl)
         showControl()
         current = control
-        relay = Relay(
-            url = "ws://127.0.0.1:$CITRINE_PORT",
+        relays = CameraRelays(
             privateKey = privateKey,
-            filter = Pairing.filter(Keys.publicKey(privateKey)),
+            filter = { Pairing.filter(Keys.publicKey(privateKey)) },
             onConnected = { up -> _state.update { it.copy(relayUp = up) } },
             onResult = { _, _, _ -> },
             onEvent = ::receive,
-        ).also { it.open() }
+        ).also { it.open(store.web) }
         scope.launch {
             while (true) {
                 delay(60_000)
@@ -150,6 +149,7 @@ class CameraService : Service() {
     }
 
     private fun showControl() {
+        relays?.setWeb(store.web)
         val control = control ?: return
         _state.update {
             it.copy(
@@ -178,7 +178,7 @@ class CameraService : Service() {
     }
 
     private fun send(viewer: String, nonce: String, type: String, data: String) {
-        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL, data)))
+        relays?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL, data)), viewer)
     }
 
     override fun onDestroy() {
@@ -192,8 +192,8 @@ class CameraService : Service() {
         control?.release()
         this.control = null
         streamer?.release()
-        relay?.close()
-        relay = null
+        relays?.close()
+        relays = null
         wakeLock?.release()
         _state.value = ServiceState()
         super.onDestroy()

@@ -18,6 +18,7 @@ Beta, in development.
 - [x] Live view (WebRTC), with the camera phone's screen off
 - [x] Motion detection, clips and arm/pause from both sides
 - [x] Several cameras in one viewer
+- [x] Web viewer
 - [x] Alerts (NIP-17) and encrypted backup, with a Nostr account
 
 ## Requirements
@@ -58,7 +59,7 @@ Android does not let an app start using the camera in the background. To have th
 
 ## Updates
 
-Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. Apart from this and your own relay, Mimamori only uses the internet if you enter with a Nostr account or send a zap.
+Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. Apart from this and your own relay, Mimamori only uses the internet if you enter with a Nostr account, turn on the web viewer or send a zap.
 
 ## Account, alerts and backup
 
@@ -66,6 +67,15 @@ All optional, in the viewer's settings. Enter with [Amber](https://github.com/gr
 
 - **Alerts** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (or your read relays, or a few public ones). They say the camera's name and the time.
 - **Backup** is one app-data event (kind 30078, `mimamori-backup`) on your write relays, encrypted for yourself with NIP-44. It holds your linked cameras, their settings and their people. A password adds a second layer (PBKDF2-SHA256, 600,000 rounds, and AES-256-GCM); without it the copy cannot be recovered. On a new phone, the cameras still have to approve it.
+
+## Web viewer
+
+[oluengo.github.io/mimamori/live](https://oluengo.github.io/mimamori/live/) shows the cameras in a browser: live view, clips, keep watch, record, flash and capture. It reads the list of cameras from your Nostr backup, so enter with the same account (extension, Amber or bunker) and turn on "Web viewer" in each camera's settings.
+
+- A web page cannot reach a relay inside Tailscale, so the camera then also listens on public relays (`relay.damus.io`, `nos.lol`, `relay.primal.net`). Messages are encrypted; those relays can see that the two keys talk, when, and from which addresses.
+- Video, orders and clips go straight from the camera to the browser. The computer needs Tailscale, or to be on the camera's network.
+- Each browser has its own key and has to be approved on the camera, like any other viewer. "Sign out" deletes it.
+- It is a static page without cookies, trackers or third-party code loaded at run time. The code is in [`web`](web).
 
 ## If Citrine only accepts some keys
 

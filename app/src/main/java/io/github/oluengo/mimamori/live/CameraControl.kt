@@ -258,6 +258,7 @@ class CameraControl(
             store.night = it
             onLight(torch, it)
         }
+        value("web")?.booleanOrNull?.let { store.web = it }
         value("name")?.content?.trim()?.take(40)?.takeIf { it.isNotEmpty() }?.let { store.cameraName = it }
         need()
         broadcast()
@@ -350,6 +351,7 @@ class CameraControl(
             "nightNow" to JsonPrimitive(nightNow),
             "can" to JsonPrimitive(Permission.text(can)),
             "alerts" to JsonPrimitive(account),
+            "web" to JsonPrimitive(store.web),
             "clips" to JsonPrimitive(if (seesClips) clipCount else 0),
             "bytes" to JsonPrimitive(if (seesClips) clipBytes else 0),
             "battery" to JsonPrimitive(phone.level),

@@ -8,6 +8,7 @@ import io.github.oluengo.mimamori.nostr.GiftWrap
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.unhex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,5 +57,17 @@ class AccountTest {
         assertEquals(key.hex(), BunkerAddress.parse("bunker://${Nip19.npub(key)}?relay=wss://r.x")!!.signer)
         assertNull(BunkerAddress.parse("bunker://${key.hex()}"))
         assertNull(BunkerAddress.parse("https://example.com"))
+    }
+
+    /** The same values are in the web viewer's tests. */
+    @Test fun agreesWithTheWebViewer() {
+        val code = Pairing.code(
+            "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798".unhex(),
+            "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5".unhex(),
+            "000102030405060708090a0b0c0d0e0f",
+        )
+        assertEquals("9610", code)
+        val locked = """{"v":1,"lock":{"kdf":"pbkdf2-sha256","rounds":1000,"salt":"BwcHBwcHBwcHBwcHBwcHBw==","iv":"CQkJCQkJCQkJCQkJ","data":"3eVlJ9SBPEZPg1kgReF0bcpqhZzS/v1eOQ=="}}"""
+        assertEquals("vínculos", Vault.unlock(locked, "contraseña larga")!!.first)
     }
 }

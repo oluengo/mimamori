@@ -249,7 +249,10 @@ private fun CameraPage(camera: Linked, others: List<Pair<String, CameraInfo>>, o
     }
     Section(stringResource(R.string.mode_camera)) {
         if (status != null) {
-            if (status.can.allows(Permission.FULL)) NameSetting(status, set)
+            if (status.can.allows(Permission.FULL)) {
+                NameSetting(status, set)
+                WebSetting(status, set)
+            }
             val battery = if (status.charging) R.string.battery_charging else R.string.battery_not_charging
             Note(stringResource(R.string.battery) + ": " + stringResource(battery, status.battery))
             Note(stringResource(R.string.temperature) + ": " + "%.0f °C".format(status.temperature))

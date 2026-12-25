@@ -7,7 +7,7 @@ const matches = (f, e) =>
   (!f.authors || f.authors.includes(e.pubkey)) &&
   Object.entries(f).every(([k, values]) => k[0] !== '#' || e.tags.some(([t, v]) => t === k.slice(1) && values.includes(v)));
 
-const server = new WebSocketServer({ port: 4869 });
+const server = new WebSocketServer({ port: Number(process.argv[2] ?? 4869) });
 server.on('connection', (socket) => {
   socket.subs = new Map();
   socket.on('message', (data) => {

@@ -3,10 +3,10 @@ package io.github.oluengo.mimamori
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.oluengo.mimamori.nostr.CameraRelays
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
-import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
@@ -42,7 +42,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     private val privateKey = store.privateKey(Mode.CAMERA)
     private val publicKey = Keys.publicKey(privateKey)
     private val rejected = mutableSetOf<String>()
-    private var relay: Relay? = null
+    private var relays: CameraRelays? = null
     private var ticker: Job? = null
     private var lastSeen = 0L
     private var probes = emptySet<String>()
@@ -54,12 +54,11 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
 
     fun start() {
-        if (relay != null) return
+        if (relays != null) return
         _state.update { it.copy(viewers = store.viewers) }
-        relay = Relay(
-            url = "ws://127.0.0.1:$CITRINE_PORT",
+        relays = CameraRelays(
             privateKey = privateKey,
-            filter = Pairing.filter(publicKey),
+            filter = { Pairing.filter(publicKey) },
             onConnected = { up ->
                 _state.update { it.copy(relayDown = !up, refused = null, notAllowed = false) }
                 if (up) probe()
@@ -72,7 +71,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
                 }
             },
             onEvent = ::receive,
-        ).also { it.open() }
+        ).also { it.open(store.web) }
         ticker = viewModelScope.launch {
             while (true) {
                 val address = Tailscale.address()
@@ -96,12 +95,12 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
             Pairing.seal(privateKey, Keys.publicKey(stranger), message),
         )
         probes = events.map { it.id }.toSet()
-        events.forEach { relay?.publish(it) }
+        events.forEach { relays?.publishHere(it) }
     }
 
     fun stop() {
-        relay?.close()
-        relay = null
+        relays?.close()
+        relays = null
         ticker?.cancel()
         _state.update { it.copy(request = null) }
     }
@@ -151,7 +150,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun reply(viewer: String, nonce: String, type: String) {
-        relay?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, store.cameraName)))
+        relays?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, store.cameraName)), viewer)
     }
 
     override fun onCleared() = stop()

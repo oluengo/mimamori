@@ -89,6 +89,16 @@ fun PictureSettings(status: CameraStatus, set: SetCamera) {
     }
 }
 
+/** Lets browsers reach the camera. */
+@Composable
+fun WebSetting(status: CameraStatus, set: SetCamera) {
+    val on = status.web ?: return
+    SwitchRow(stringResource(R.string.web_viewer), stringResource(R.string.web_viewer_note), on) { set("web", it) }
+    if (on) Note(WEB_ADDRESS, color = Palette.text)
+}
+
+const val WEB_ADDRESS = "oluengo.github.io/mimamori/live"
+
 @Composable
 fun NameSetting(status: CameraStatus, set: SetCamera) {
     val focus = LocalFocusManager.current

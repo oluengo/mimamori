@@ -89,6 +89,11 @@ class Store(context: Context) {
         get() = prefs.getString("language", null)
         set(value) = prefs.edit().putString("language", value).apply()
 
+    /** The camera also listens in public relays, for browsers. */
+    var web: Boolean
+        get() = prefs.getBoolean("web", false)
+        set(value) = prefs.edit().putBoolean("web", value).apply()
+
     var autoUpdate: Boolean
         get() = prefs.getBoolean("auto_update", true)
         set(value) = prefs.edit().putBoolean("auto_update", value).apply()

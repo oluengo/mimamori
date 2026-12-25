@@ -263,7 +263,10 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
                 Page.PHONE -> {
                     val phone = rememberPhone()
                     Section {
-                        if (current != null) NameSetting(current, set)
+                        if (current != null) {
+                            NameSetting(current, set)
+                            WebSetting(current, set)
+                        }
                         UpdateSwitch()
                     }
                     if (!phone.unrestricted || !phone.canAutostart) Section {

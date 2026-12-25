@@ -227,4 +227,6 @@
     <string name="night_working">Working now</string>
     <string name="night_waiting">Not needed now, or the camera is closed</string>
     <string name="tailscale_up">Tailscale is connected</string>
+    <string name="web_viewer">Web viewer</string>
+    <string name="web_viewer_note">To see it from a browser. The camera also listens on public relays, with encrypted messages; the video goes straight to the browser.</string>
 </resources>

@@ -28,11 +28,14 @@ class Relay(
     private val onConnected: (Boolean) -> Unit,
     /** Event id, whether the relay took it, and why not. */
     private val onResult: (String, Boolean, String) -> Unit,
+    /** Between attempts it waits longer and longer, up to this. */
+    private val longestWait: Long = 3000,
     private val onEvent: (Event) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var socket: WebSocket? = null
     private var closed = false
+    private var failures = 0
 
     fun open() {
         if (closed) return
@@ -61,6 +64,7 @@ class Relay(
 
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) = post(webSocket) {
+            failures = 0
             subscribe()
             onConnected(true)
         }
@@ -103,7 +107,7 @@ class Relay(
 
     private fun retry(webSocket: WebSocket) = post(webSocket) {
         onConnected(false)
-        main.postDelayed(::open, 3000)
+        main.postDelayed(::open, minOf(3000L shl minOf(failures++, 6), longestWait))
     }
 
     private fun post(from: WebSocket, action: () -> Unit) {
