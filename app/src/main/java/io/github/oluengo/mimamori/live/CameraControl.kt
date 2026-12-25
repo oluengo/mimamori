@@ -50,7 +50,7 @@ class CameraControl(
     private val onVideo: (viewer: String, on: Boolean) -> Unit,
     private val onLight: (torch: Boolean, night: Night) -> Unit,
     private val onChange: () -> Unit,
-    /** Something started to move while keeping watch. */
+    /** Something moves while keeping watch. It may come very often. */
     private val onMovement: () -> Unit,
 ) {
     private val clips = ClipStore(context)
@@ -299,6 +299,8 @@ class CameraControl(
 
     private fun motionChanged(box: Box?) {
         motion = box
+        // Also while it was already recording: a long movement is told again, as often as allowed.
+        if (box != null && store.armed) onMovement()
         val value: JsonElement = box?.let { JsonArray(listOf(it.left, it.top, it.right, it.bottom).map(::JsonPrimitive)) } ?: JsonNull
         channels.values.forEach { it.send(message("motion", "box" to value).toString()) }
     }

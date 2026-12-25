@@ -118,14 +118,14 @@ fun ClipsTab(sources: List<ClipSource>, batch: ClipBatch) {
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Note(stringResource(R.string.clips_summary, items.size, sizeText(items.sumOf { it.clip.size }))) }
+                Box(Modifier.weight(1f).padding(start = 4.dp)) { Note(stringResource(R.string.clips_summary, items.size, sizeText(items.sumOf { it.clip.size }))) }
                 if (progress == null) LinkButton(stringResource(R.string.select), color = Palette.accent) { selecting = true }
             }
         }
         progress?.let { Saving(it, batch::close) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items.groupBy { Dates.day(context, it.clip.start) }.forEach { (day, ofDay) ->
-                item(key = day) { Text(day, Modifier.padding(top = 8.dp, bottom = 2.dp), color = Palette.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                item(key = day) { Text(day, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp), color = Palette.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 items(ofDay, key = { it.key }) { item ->
                     ClipRow(
                         item.clip, item.source,
@@ -221,7 +221,7 @@ private fun ClipRow(clip: Clip, source: ClipSource, severalCameras: Boolean, cho
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Text(Dates.time(context, clip.start), color = Palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                listOfNotNull(source.name.takeIf { severalCameras }, stringResource(if (clip.byHand) R.string.by_hand else R.string.motion), durationText(clip.durationMs)).joinToString(" · "),
+                listOfNotNull(source.name.takeIf { severalCameras }, durationText(clip.durationMs), stringResource(if (clip.byHand) R.string.by_hand else R.string.motion)).joinToString(" · "),
                 color = Palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -252,7 +252,7 @@ private fun Player(camera: RemoteCamera, download: Download, canDelete: Boolean)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            Dates.day(context, download.clip.start) + " · " + Dates.time(context, download.clip.start),
+            Dates.day(context, download.clip.start) + "\n" + Dates.time(context, download.clip.start),
             color = Palette.text, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
         )
         Box(Modifier.fillMaxWidth().weight(1f).background(Palette.dark), Alignment.Center) {
