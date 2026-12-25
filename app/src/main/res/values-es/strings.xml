@@ -222,7 +222,7 @@
     <string name="nostr_camera_summary">Clave y relés de esta cámara</string>
     <string name="no_account">Sin cuenta</string>
     <string name="connects_to">A qué se conecta</string>
-    <string name="about_summary">Novedades, código y apoyo ⚡</string>
+    <string name="about_summary">Versión, código y apoyo</string>
     <string name="recordings">Grabaciones</string>
     <string name="relays">Relés</string>
     <string name="public_relays">Relés públicos</string>

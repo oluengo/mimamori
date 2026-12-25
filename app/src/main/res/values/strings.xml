@@ -223,7 +223,7 @@
     <string name="nostr_camera_summary">This camera’s key and relays</string>
     <string name="no_account">No account</string>
     <string name="connects_to">What it connects to</string>
-    <string name="about_summary">What’s new, code and support ⚡</string>
+    <string name="about_summary">Version, code and support</string>
     <string name="recordings">Recordings</string>
     <string name="relays">Relays</string>
     <string name="public_relays">Public relays</string>

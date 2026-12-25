@@ -222,7 +222,7 @@
     <string name="nostr_camera_summary">Clau i relés d’aquesta càmera</string>
     <string name="no_account">Sense compte</string>
     <string name="connects_to">A què es connecta</string>
-    <string name="about_summary">Novetats, codi i suport ⚡</string>
+    <string name="about_summary">Versió, codi i suport</string>
     <string name="recordings">Enregistraments</string>
     <string name="relays">Relés</string>
     <string name="public_relays">Relés públics</string>
