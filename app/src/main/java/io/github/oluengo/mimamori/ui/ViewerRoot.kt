@@ -32,11 +32,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,14 +51,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.oluengo.mimamori.MainActivity
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.ViewerModel
 import io.github.oluengo.mimamori.account.AccountModel
 import io.github.oluengo.mimamori.account.CameraInfo
 import io.github.oluengo.mimamori.allows
+import io.github.oluengo.mimamori.clips.ClipBatch
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.live.LiveState
@@ -114,7 +119,23 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
     /** The public key of one camera, or null for all. */
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val batch = remember { ClipBatch(context, scope) }
     var choosingZone by rememberSaveable { mutableStateOf(false) }
+
+    // A notification was tapped.
+    val toShow by MainActivity.toShow.collectAsStateWithLifecycle()
+    LaunchedEffect(toShow) {
+        val camera = toShow ?: return@LaunchedEffect
+        if (peers.any { it.pubkey == camera }) {
+            chosen = camera
+            page = null
+            choosingZone = false
+            tab = Tab.LIVE
+        }
+        MainActivity.toShow.value = null
+    }
 
     val selected = if (peers.size == 1) peers.single().pubkey else chosen?.takeIf { key -> peers.any { it.pubkey == key } }
     val cameras = peers.map { peer ->
@@ -125,7 +146,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
     if (tab == Tab.CLIPS && !seesClips) tab = Tab.LIVE
 
     val alerts = cameras.filter { it.seesClips }.map {
-        AlertSource(it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
+        AlertSource(it.peer.pubkey, it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
     }
 
     val view = LocalView.current
@@ -151,29 +172,33 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
             PageHeader(title, back)
         } else {
             val one = shown.singleOrNull()
-            // With several, their names are enough of a title.
-            if (tab == Tab.SETTINGS || cameras.size == 1) {
+            // One camera fills the screen, and has its name over the picture.
+            if (tab == Tab.LIVE && cameras.size == 1) {
+                // Nothing here.
+            } else if (tab == Tab.SETTINGS || cameras.size == 1) {
                 Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Title(if (tab == Tab.SETTINGS) stringResource(R.string.tab_settings) else one?.name.orEmpty(), 22) }
-                    if (tab != Tab.SETTINGS) one?.status?.let { StateDot(it) }
+                    Title(stringResource(tab.label), 22)
                 }
             } else {
-                Row(Modifier.padding(end = 20.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // With several, their names are enough of a title.
+                Row(Modifier.padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp), Arrangement.spacedBy(8.dp)) {
                         Chip(stringResource(R.string.all_cameras), selected == null) { chosen = null }
                         cameras.forEach { Chip(it.name, selected == it.peer.pubkey) { chosen = it.peer.pubkey } }
                     }
-                    one?.status?.let { StateDot(it) }
+                    // Without the shield, this is what tells.
+                    one?.status?.takeIf { !it.can.allows(Permission.WATCH) }?.let { Box(Modifier.padding(end = 20.dp)) { StateDot(it) } }
                 }
             }
-            UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, top = if (tab == Tab.LIVE && cameras.size == 1) 12.dp else 0.dp, bottom = 12.dp))
         }
-        Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+        val fills = tab == Tab.LIVE && selected != null
+        Box(Modifier.weight(1f).padding(horizontal = if (fills) 0.dp else 16.dp)) {
             when (tab) {
                 Tab.LIVE -> shown.singleOrNull()?.let {
-                    key(it.peer.pubkey) { LiveTab(it.model, it.live, it.remote, choosingZone) { choosingZone = false } }
+                    key(it.peer.pubkey) { LiveTab(it.model, it.live, it.remote, it.name.takeIf { cameras.size == 1 }, choosingZone) { choosingZone = false } }
                 } ?: Mosaic(shown) { chosen = it.peer.pubkey }
-                Tab.CLIPS -> ClipsTab(shown.filter { it.seesClips }.map { ClipSource(it.model.remote, it.name, it.remote) })
+                Tab.CLIPS -> ClipsTab(shown.filter { it.seesClips }.map { ClipSource(it.model.remote, it.name, it.remote) }, batch)
                 Tab.SETTINGS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                     when (page) {
                         null -> Index(cameras, account) { page = it }
@@ -211,21 +236,21 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(top = 12.dp), color = Palette.line)
+        HorizontalDivider(Modifier.padding(top = if (fills) 0.dp else 12.dp), color = Palette.line)
         Row(Modifier.background(Palette.card)) {
             Tab.entries.filter { it != Tab.CLIPS || seesClips }.forEach {
                 val current = it == tab
                 val color = if (current) Palette.accent else Palette.muted
                 val label = stringResource(it.label)
                 Box(
-                    Modifier.weight(1f).heightIn(min = 56.dp).selectable(current, role = Role.Tab) {
+                    Modifier.weight(1f).heightIn(min = 50.dp).selectable(current, role = Role.Tab) {
                         // A second touch goes back to the index.
                         page = null
                         tab = it
                         choosingZone = false
                     }.semantics { contentDescription = label },
                     Alignment.Center,
-                ) { Icon(painterResource(it.icon), null, Modifier.size(26.dp), tint = color) }
+                ) { Icon(painterResource(it.icon), null, Modifier.size(22.dp), tint = color) }
             }
         }
     }
@@ -235,13 +260,18 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
 private fun Index(cameras: List<Linked>, account: AccountModel, onOpen: (String) -> Unit) {
     val state by account.state.collectAsStateWithLifecycle()
     val pubkey = state.account?.pubkey
+    val context = LocalContext.current
+    val notify = remember { Store(context).notify }
     val people = cameras.mapNotNull { it.remote.people }.flatten().distinctBy { it.pubkey }.size
     SettingsIndex(
         listOf(
             Entry(R.drawable.ic_camera, stringResource(R.string.cameras), cameras.joinToString(" · ") { it.name }) { onOpen(CAMERAS) },
             Entry(
                 R.drawable.ic_bell, stringResource(R.string.alerts),
-                if (pubkey == null) stringResource(R.string.no_account) else stringResource(R.string.alerts_count, cameras.count { it.status?.alerts == pubkey }),
+                listOfNotNull(
+                    stringResource(R.string.this_phone).takeIf { notify },
+                    "Nostr".takeIf { pubkey != null && cameras.any { it.status?.alerts == pubkey } },
+                ).joinToString(" · ").ifEmpty { stringResource(R.string.off) },
             ) { onOpen(ALERTS) },
             Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, people)) { onOpen(PEOPLE) },
             Entry(R.drawable.ic_web, stringResource(R.string.web_viewer), stringResource(if (cameras.any { it.status?.web == true }) R.string.on else R.string.off)) { onOpen(WEB) },
@@ -360,7 +390,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) = Text(
 
 /** Watching, recording or paused, as a color. */
 @Composable
-private fun StateDot(status: CameraStatus) {
+internal fun StateDot(status: CameraStatus) {
     val text = statusText(status)
     val color = when {
         status.recording != io.github.oluengo.mimamori.clips.Recording.NONE -> Color(0xFFDC2626)

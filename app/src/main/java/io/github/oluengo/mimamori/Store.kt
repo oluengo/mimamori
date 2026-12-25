@@ -38,6 +38,8 @@ data class Peer(
     val permissions: Set<Permission> = emptySet(),
     /** Only used by the camera: the account that gets its alerts, or empty. */
     val alerts: String = "",
+    /** Only used by the camera: the viewer's phone listens and shows notifications. */
+    val notify: Boolean = false,
 )
 
 /** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
@@ -94,6 +96,11 @@ class Store(context: Context) {
     var web: Boolean
         get() = prefs.getBoolean("web", false)
         set(value) = prefs.edit().putBoolean("web", value).apply()
+
+    /** The viewer listens with the app closed, to show notifications. */
+    var notify: Boolean
+        get() = prefs.getBoolean("notify", false)
+        set(value) = prefs.edit().putBoolean("notify", value).apply()
 
     var autoUpdate: Boolean
         get() = prefs.getBoolean("auto_update", false)
@@ -193,7 +200,7 @@ class Store(context: Context) {
             fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
             // Viewers linked before permissions existed could do everything.
             val permissions = if ("can" in peer) Permission.parse(text("can")) else setOf(Permission.FULL)
-            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"))
+            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"), text("notify") == "true")
         }
     }.getOrDefault(emptyList())
 
@@ -207,6 +214,7 @@ class Store(context: Context) {
                         "relay" to JsonPrimitive(it.relay),
                         "can" to JsonPrimitive(Permission.text(it.permissions)),
                         "alerts" to JsonPrimitive(it.alerts),
+                        "notify" to JsonPrimitive(it.notify),
                     ),
                 )
             },

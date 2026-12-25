@@ -260,7 +260,7 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
                 Page.CAMERA -> ThisCamera(current, set, service, onToggle, onChangeMode)
                 Page.ALERTS -> Section {
                     Note(stringResource(R.string.alerts_camera_note))
-                    val told = store.viewers.filter { it.alerts.isNotEmpty() && it.permissions.allows(Permission.CLIPS) }
+                    val told = store.viewers.filter { (it.notify || it.alerts.isNotEmpty()) && it.permissions.allows(Permission.CLIPS) }
                     Note(if (told.isEmpty()) stringResource(R.string.alerts_nobody) else told.joinToString("\n") { "· " + it.name }, color = Palette.text)
                 }
                 Page.RECORDINGS -> if (current == null) Note(stringResource(R.string.start_first)) else WatchSettings(current, set, null)
@@ -273,7 +273,7 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
                 else -> SettingsIndex(
                     listOf(
                         Entry(R.drawable.ic_camera, stringResource(R.string.mode_camera), current?.let { "${it.name} · ${it.lines}p" } ?: stringResource(R.string.state_off)) { onOpen(Page.CAMERA) },
-                        Entry(R.drawable.ic_bell, stringResource(R.string.alerts), stringResource(R.string.alerts_count, store.viewers.count { it.alerts.isNotEmpty() })) { onOpen(Page.ALERTS) },
+                        Entry(R.drawable.ic_bell, stringResource(R.string.alerts), stringResource(R.string.alerts_count, store.viewers.count { it.notify || it.alerts.isNotEmpty() })) { onOpen(Page.ALERTS) },
                         Entry(R.drawable.ic_clips, stringResource(R.string.recordings), stringResource(R.string.sensitivity, store.sensitivity)) { onOpen(Page.RECORDINGS) },
                         Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, store.viewers.size)) { onOpen(Page.PEOPLE) },
                         Entry(R.drawable.ic_web, stringResource(R.string.web_viewer), stringResource(if (store.web) R.string.on else R.string.off)) { onOpen(Page.WEB) },
@@ -314,6 +314,6 @@ private fun ThisCamera(status: CameraStatus?, set: SetCamera, service: ServiceSt
     Note(stringResource(R.string.camera_home_note))
 }
 
-private fun openSettings(context: Context, action: String) {
+internal fun openSettings(context: Context, action: String) {
     runCatching { context.startActivity(Intent(action, Uri.fromParts("package", context.packageName, null))) }
 }

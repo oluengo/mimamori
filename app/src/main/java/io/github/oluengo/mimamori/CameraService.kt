@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.CameraControl
 import io.github.oluengo.mimamori.live.CameraStreamer
+import io.github.oluengo.mimamori.live.Notices
 import io.github.oluengo.mimamori.nostr.CameraRelays
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
@@ -59,6 +60,11 @@ class CameraService : Service() {
     private var streamer: CameraStreamer? = null
     private var control: CameraControl? = null
     private var triedUpdate = ""
+    private val notices = Notices(
+        scope,
+        viewers = { store.viewers.filter { it.notify && it.permissions.allows(Permission.CLIPS) }.map { it.pubkey } },
+        send = { viewer, nonce, at -> send(viewer, nonce, Pairing.MOTION, at.toString(), store.cameraName) },
+    )
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun attachBaseContext(context: Context) = super.attachBaseContext(Appearance.wrap(context))
@@ -107,7 +113,7 @@ class CameraService : Service() {
             onLeft = { control?.detach(it) },
         ).also { this.streamer = it }
         _state.value = ServiceState(running = true)
-        control = CameraControl(this, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl)
+        control = CameraControl(this, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl, notices::motion)
         showControl()
         current = control
         relays = CameraRelays(
@@ -177,11 +183,24 @@ class CameraService : Service() {
             Pairing.LIVE_START -> streamer?.start(viewer, message.nonce)
             Pairing.LIVE_ANSWER -> streamer?.answer(viewer, message.nonce, message.data)
             Pairing.LIVE_STOP -> streamer?.stop(viewer, message.nonce)
+            Pairing.NOTIFY_ON -> {
+                wantsNotices(viewer, true)
+                send(viewer, message.nonce, Pairing.NOTIFY_OK, "")
+                notices.back(viewer)
+            }
+            Pairing.NOTIFY_OFF -> wantsNotices(viewer, false)
+            Pairing.MOTION_SEEN -> notices.seen(viewer, message.nonce)
         }
     }
 
-    private fun send(viewer: String, nonce: String, type: String, data: String) {
-        relays?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, Build.MODEL, data)), viewer)
+    private fun wantsNotices(viewer: String, on: Boolean) {
+        if (store.viewers.any { it.pubkey == viewer && it.notify != on }) {
+            store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(notify = on) else it }
+        }
+    }
+
+    private fun send(viewer: String, nonce: String, type: String, data: String, name: String = Build.MODEL) {
+        relays?.publish(Pairing.seal(privateKey, viewer.unhex(), Message(type, nonce, name, data)), viewer)
     }
 
     override fun onDestroy() {
@@ -265,6 +284,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val store = Store(context)
+        ViewerService.update(context)
         if (store.mode != Mode.CAMERA || !store.cameraOn) return
         CameraService.askToOpen(context)
         if (Settings.canDrawOverlays(context)) {

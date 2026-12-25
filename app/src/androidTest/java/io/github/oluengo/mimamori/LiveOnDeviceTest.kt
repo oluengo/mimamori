@@ -2,6 +2,7 @@ package io.github.oluengo.mimamori
 
 import android.Manifest
 import android.app.Application
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -9,14 +10,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.oluengo.mimamori.clips.Clip
+import io.github.oluengo.mimamori.clips.ClipBatch
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.hex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -137,7 +140,19 @@ class LiveOnDeviceTest {
         waitFor("the thumbnail") { remote.state.value.pictures.isNotEmpty() }
         onMain { remote.set("armed", false) }
         waitFor("the pause") { !CameraService.state.value.armed }
-        fresh().forEach { clip -> onMain { remote.delete(clip) } }
+
+        // Several at once: to this phone, without opening them, and deleted.
+        lateinit var batch: ClipBatch
+        val scope = CoroutineScope(Dispatchers.Main)
+        onMain { batch = ClipBatch(app, scope).also { it.save(fresh().map { clip -> remote to clip }) } }
+        var shown = false
+        waitFor("the clips to be saved") {
+            shown = shown || remote.state.value.download?.shown == true
+            batch.progress.value?.finished == true
+        }
+        assertEquals(ClipBatch.Progress(fresh().size, 0, fresh().size), batch.progress.value)
+        assertTrue(!shown && fresh().size >= 2)
+        onMain { remote.delete(fresh()) }
         waitFor("the clips to be deleted") { fresh().isEmpty() }
         onMain { viewer.stop() }
         waitFor("the camera to rest") { CameraService.state.value.watching == 0 }
@@ -157,7 +172,14 @@ class LiveOnDeviceTest {
         assertEquals(lines, shortSide)
         val duration = read(MediaMetadataRetriever.METADATA_KEY_DURATION)
         assertTrue("$duration ms", duration >= atLeastMs)
-        assertNotNull(reader.getFrameAtTime(1_000_000))
+        val frame = reader.getFrameAtTime(1_000_000)!!
+        // Bottom left, white letters on a dark box: nothing else there can be that light.
+        val margin = lines / 45
+        val letters = lines / 28
+        val light = (margin until margin + letters * 9).sumOf { x ->
+            (1..letters).count { y -> Color.luminance(frame.getPixel(x, frame.height - margin - y)) > .6f }
+        }
+        assertTrue("the date is not there: $light", light > lines / 8)
         reader.release()
         onMain { viewer.remote.close() }
     }

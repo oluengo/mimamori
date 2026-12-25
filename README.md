@@ -1,7 +1,7 @@
 # Mimamori (beta)
 
 > [!WARNING]
-> **Mimamori is in beta.** Alerts depend on the camera phone having internet and on public relays. Things may break or change between versions, so do not rely on it for security.
+> **Mimamori is in beta.** Alerts depend on both phones being connected, and those by message on public relays. Things may break or change between versions, so do not rely on it for security.
 
 Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
 
@@ -19,6 +19,7 @@ Beta, in development.
 - [x] Motion detection, clips and arm/pause from both sides
 - [x] Several cameras in one viewer
 - [x] Web viewer
+- [x] Notifications on the viewer
 - [x] Alerts (NIP-17) and encrypted backup, with a Nostr account
 
 ## Requirements
@@ -51,9 +52,13 @@ The camera checks each order it receives, whatever the viewer's app shows. Shari
 
 Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching, unless it keeps watch.
 
+## Notifications
+
+Settings, "Alerts" on the viewer. If you turn them on, the viewer keeps a connection to the camera's relay with the app closed, and shows a notification when the camera records movement. There is no push server: Android shows a small fixed notice while the app listens, and it uses a little more battery. The camera repeats each one until the phone answers, so one missed without coverage arrives later, within an hour. Seeing them needs the permission to see clips. They are off until you turn them on, on each phone.
+
 ## Clips
 
-While keeping watch, the camera compares pictures on the phone itself and records from 5 seconds before a movement to 15 seconds after. Clips are normal videos in `Movies/Mimamori` on the camera phone; the viewer gets them over the same direct connection. They are deleted after 7 days, above 10 GB, or when the phone has less than 1 GB free.
+While keeping watch, the camera compares pictures on the phone itself and records from 5 seconds before a movement to 15 seconds after. Clips are normal videos in `Movies/Mimamori` on the camera phone; the viewer gets them over the same direct connection. The date and time are written on the video. They are deleted after 7 days, above 10 GB, or when the phone has less than 1 GB free.
 
 Android does not let an app start using the camera in the background. To have the camera back after a restart without touching the phone, allow Mimamori to display over other apps: it is only used to open the app by itself.
 
@@ -65,7 +70,7 @@ If you turn it on, Mimamori looks for new versions, betas included, in this repo
 
 All optional, in the viewer's settings. Enter with [Amber](https://github.com/greenart7c3/Amber) (NIP-55) or a bunker (NIP-46): Mimamori never sees your private key.
 
-- **Alerts** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (or your read relays, or a few public ones). They say the camera's name and the time.
+- **Alerts by message** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (or your read relays, or a few public ones). They say the camera's name and the time.
 - **Backup** is one app-data event (kind 30078, `mimamori-backup`) on your write relays, encrypted for yourself with NIP-44. It holds your linked cameras, their settings and their people. A password adds a second layer (PBKDF2-SHA256, 600,000 rounds, and AES-256-GCM); without it the copy cannot be recovered. On a new phone, the cameras still have to approve it.
 
 ## Web viewer

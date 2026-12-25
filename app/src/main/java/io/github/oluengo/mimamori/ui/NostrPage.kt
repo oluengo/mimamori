@@ -1,13 +1,26 @@
 package io.github.oluengo.mimamori.ui
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,16 +29,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.oluengo.mimamori.Dates
+import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.ViewerService
 import io.github.oluengo.mimamori.account.AccountModel
 import io.github.oluengo.mimamori.nostr.Net
 import io.github.oluengo.mimamori.nostr.Nip19
@@ -33,6 +54,7 @@ import io.github.oluengo.mimamori.nostr.unhex
 
 /** A camera in the list of alerts. */
 class AlertSource(
+    val pubkey: String,
     val name: String,
     /** Account that gets this camera's alerts; empty for none, null if it cannot be asked now. */
     val account: String?,
@@ -138,7 +160,8 @@ fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: 
 fun AlertsPage(model: AccountModel, cameras: List<AlertSource>, onEnter: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val account = state.account
-    Section {
+    PhoneNotices(cameras)
+    Section(stringResource(R.string.nostr_message)) {
         Note(stringResource(R.string.alerts_note))
         if (account == null) {
             Note(stringResource(R.string.alerts_need_account), color = Palette.text)
@@ -160,6 +183,75 @@ fun AlertsPage(model: AccountModel, cameras: List<AlertSource>, onEnter: () -> U
                 }
             }
         }
+    }
+}
+
+/** Notifications on this phone, without any account. */
+@Composable
+private fun PhoneNotices(cameras: List<AlertSource>) {
+    val context = LocalContext.current
+    val store = remember { Store(context.applicationContext) }
+    val manager = remember { NotificationManagerCompat.from(context) }
+    var on by remember { mutableStateOf(store.notify) }
+    var allowed by remember { mutableStateOf(true) }
+    var unrestricted by remember { mutableStateOf(true) }
+    val connected by ViewerService.connected.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        // They may have been changed in Android's settings.
+        allowed = manager.areNotificationsEnabled()
+        unrestricted = PhoneState.read(context).unrestricted
+        onPauseOrDispose { }
+    }
+    fun turn(to: Boolean) {
+        on = to
+        store.notify = to
+        ViewerService.update(context)
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = manager.areNotificationsEnabled()
+        turn(true)
+    }
+    Section(stringResource(R.string.notify_title)) {
+        Segments(listOf(false to stringResource(R.string.no), true to stringResource(R.string.yes)), on) {
+            if (it && Build.VERSION.SDK_INT >= 33 && !manager.areNotificationsEnabled()) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else turn(it)
+        }
+        Note(stringResource(if (on) R.string.notify_on_note else R.string.notify_off_note))
+        if (!on) return@Section
+        if (!allowed) {
+            Note(stringResource(R.string.notify_blocked), color = Palette.danger)
+            PlainButton(stringResource(R.string.android_settings), Modifier.fillMaxWidth()) {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                runCatching { context.startActivity(intent) }
+            }
+        }
+        if (!unrestricted) {
+            Note(stringResource(R.string.notify_sleep))
+            PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
+                @SuppressLint("BatteryLife")
+                val action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                openSettings(context, action)
+            }
+        }
+        val away = cameras.filter { it.pubkey !in connected }
+        if (away.isNotEmpty()) Note(stringResource(R.string.notify_away, away.joinToString { it.name }))
+    }
+    if (on && cameras.isNotEmpty()) Section {
+        Note(stringResource(R.string.notify_example))
+        Row(
+            Modifier.fillMaxWidth().background(Palette.background, RoundedCornerShape(18.dp)).padding(12.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(36.dp).background(Palette.accent, CircleShape), Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_viewer), null, Modifier.size(20.dp), tint = Palette.onAccent)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val now = remember { System.currentTimeMillis() }
+                Text(stringResource(R.string.motion_in, cameras.first().name), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(Dates.shortDay(context, now) + " · " + Dates.time(context, now), color = Palette.muted, fontSize = 13.sp)
+            }
+        }
+        Note(stringResource(R.string.notify_tap))
     }
 }
 

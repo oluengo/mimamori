@@ -34,6 +34,15 @@ object Pairing {
     const val LIVE_STOP = "live_stop"
     const val LIVE_DENIED = "live_denied"
 
+    /** A viewer's phone wants to be told when something moves, or no longer. */
+    const val NOTIFY_ON = "notify_on"
+    const val NOTIFY_OFF = "notify_off"
+    const val NOTIFY_OK = "notify_ok"
+
+    /** Something moved: [Message.name] is the camera's and [Message.data] when, in milliseconds. Repeated until seen. */
+    const val MOTION = "motion"
+    const val MOTION_SEEN = "motion_seen"
+
     private const val MAX_AGE = 600L
 
     /**

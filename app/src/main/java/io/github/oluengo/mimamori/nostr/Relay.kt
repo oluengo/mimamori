@@ -30,15 +30,19 @@ class Relay(
     private val onResult: (String, Boolean, String) -> Unit,
     /** Between attempts it waits longer and longer, up to this. */
     private val longestWait: Long = 3000,
+    private val client: OkHttpClient = Relay.client,
     private val onEvent: (Event) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var socket: WebSocket? = null
     private var closed = false
     private var failures = 0
+    private val reopen = Runnable(::open)
+    private var resting = false
 
     fun open() {
         if (closed) return
+        resting = false
         val request = runCatching { Request.Builder().url(url).build() }.getOrNull()
         if (request == null) {
             onConnected(false)
@@ -49,6 +53,24 @@ class Relay(
 
     fun publish(event: Event) {
         socket?.send(JsonArray(listOf(JsonPrimitive("EVENT"), event.toJson())).toString())
+    }
+
+    /** Without waiting for the next attempt. */
+    fun hurry() {
+        if (!resting) return
+        main.removeCallbacks(reopen)
+        failures = 0
+        open()
+    }
+
+    /** Leaves this connection, which may be broken, for a new one. */
+    fun restart() {
+        if (closed) return
+        main.removeCallbacks(reopen)
+        socket?.cancel()
+        socket = null
+        failures = 0
+        open()
     }
 
     fun close() {
@@ -107,7 +129,8 @@ class Relay(
 
     private fun retry(webSocket: WebSocket) = post(webSocket) {
         onConnected(false)
-        main.postDelayed(::open, minOf(3000L shl minOf(failures++, 6), longestWait))
+        resting = true
+        main.postDelayed(reopen, minOf(3000L shl minOf(failures++, 6), longestWait))
     }
 
     private fun post(from: WebSocket, action: () -> Unit) {
@@ -119,5 +142,8 @@ class Relay(
         val client by lazy {
             OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
         }
+
+        /** To listen all day: checks the connection less often. */
+        val patient by lazy { client.newBuilder().pingInterval(2, TimeUnit.MINUTES).build() }
     }
 }

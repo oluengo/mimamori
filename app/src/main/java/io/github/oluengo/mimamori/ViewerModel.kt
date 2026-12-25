@@ -39,6 +39,11 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(initialState())
     val state = _state.asStateFlow()
 
+    init {
+        // The cameras may have changed.
+        viewModelScope.launch { state.collect { ViewerService.update(app) } }
+    }
+
     /** [text] is what the QR says, or what was pasted. */
     fun connect(text: String) {
         if (attempt != null) return

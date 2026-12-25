@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,19 +36,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,6 +62,7 @@ import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.Gallery
 import io.github.oluengo.mimamori.clips.Recording
+import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.live.LiveState
 import io.github.oluengo.mimamori.live.RemoteState
@@ -71,55 +76,130 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Colors of what is on, over the picture. */
+private val Watching = Color(0xFF4ADE80)
+private val Recorded = Color(0xFFFF4B45)
+private val Lit = Color(0xFFFFD43B)
+
+/** One camera, from side to side. [title] is only needed if nothing else says its name. */
 @Composable
-fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone: Boolean, onZoneDone: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: String?, choosingZone: Boolean, onZoneDone: () -> Unit) {
     var renderer by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
     val status = remote.status?.takeIf { remote.connected && live.live }
+    val zone = choosingZone && status != null
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column {
         Box(Modifier.fillMaxWidth().weight(1f).background(Palette.dark), Alignment.Center) {
             Box {
                 Picture(model) { renderer = it }
                 if (live.live && status != null) {
-                    if (choosingZone) {
+                    if (zone) {
                         Zone(status.ignoredZone) { model.remote.set("zone", it.toULong().toString(16)) }
                     } else {
                         remote.motion?.let { Moving(it) }
                     }
                 }
             }
-            if (live.live) Tags(status?.takeIf { it.recording != Recording.NONE }?.recordingSince, status?.nightNow == true) else Problem(live)
+            if (!live.live) Problem(live)
+            if (!zone) {
+                Top(title, status, Modifier.align(Alignment.TopCenter))
+                Controls(model, live, status, renderer, Modifier.align(Alignment.BottomCenter))
+            }
         }
-        if (choosingZone && status != null) {
+        if (zone) Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
             Note(stringResource(R.string.zone_help))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlainButton(stringResource(R.string.zone_clear), Modifier.weight(1f)) { model.remote.set("zone", "0") }
                 MainButton(stringResource(R.string.done), Modifier.weight(1f), onZoneDone)
             }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val armed = status?.armed == true
-                val byHand = status?.byHand == true
-                val can = status?.can.orEmpty()
-                if (status == null || can.allows(Permission.WATCH)) Action(R.drawable.ic_shield, stringResource(if (armed) R.string.pause else R.string.watch), status != null) {
-                    model.remote.set("armed", !armed)
-                }
-                if (status == null || can.allows(Permission.FULL)) Action(R.drawable.ic_record, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null) {
-                    model.remote.record(!byHand)
-                }
-                if (status?.hasTorch == true && can.allows(Permission.NIGHT)) {
-                    Action(R.drawable.ic_torch, stringResource(R.string.torch), true, active = status.torch) {
-                        model.remote.torch(!status.torch)
-                    }
-                }
-                Action(R.drawable.ic_photo, stringResource(R.string.capture), live.live) {
-                    renderer?.addFrameListener({ picture -> scope.launch { capture(context, picture) } }, 1f)
-                }
-            }
         }
     }
+}
+
+/** The name, and what the camera is doing. */
+@Composable
+private fun Top(title: String?, status: CameraStatus?, modifier: Modifier) {
+    val recording = status != null && status.recording != Recording.NONE
+    if (title == null && !recording && status?.nightNow != true) return
+    Row(
+        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 30.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(title.orEmpty(), Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Without the shield, this is what tells.
+        if (title != null && status != null && !status.can.allows(Permission.WATCH)) StateDot(status)
+        if (status?.nightNow == true) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Color.White)
+        if (status != null && recording) RecordingTime(status.recordingSince)
+    }
+}
+
+@Composable
+private fun RecordingTime(since: Long) {
+    val label = stringResource(R.string.state_recording)
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(since) {
+        while (true) {
+            now = SystemClock.elapsedRealtime()
+            delay(500)
+        }
+    }
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).background(Recorded, CircleShape))
+        Text(
+            durationText((now - since).coerceAtLeast(0)), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+/** What this viewer may do, over the picture. What is on has its color. */
+@Composable
+private fun Controls(model: LiveModel, live: LiveState, status: CameraStatus?, renderer: SurfaceViewRenderer?, modifier: Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val can = status?.can.orEmpty()
+    Row(
+        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .6f)))).padding(top = 44.dp, bottom = 6.dp),
+        Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+    ) {
+        if (status == null || can.allows(Permission.WATCH)) {
+            val armed = status?.armed == true
+            Control(R.drawable.ic_shield, R.drawable.ic_shield_fill, stringResource(if (armed) R.string.pause else R.string.watch), status != null, Watching.takeIf { armed }) {
+                model.remote.set("armed", !armed)
+            }
+        }
+        if (status == null || can.allows(Permission.FULL)) {
+            val byHand = status?.byHand == true
+            // Also red while it records by itself, though this only stops what was begun by hand.
+            val recording = status != null && status.recording != Recording.NONE
+            Control(R.drawable.ic_record, R.drawable.ic_record_fill, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null, Recorded.takeIf { byHand || recording }) {
+                model.remote.record(!byHand)
+            }
+        }
+        if (status?.hasTorch == true && can.allows(Permission.NIGHT)) {
+            Control(R.drawable.ic_torch, R.drawable.ic_torch_fill, stringResource(R.string.torch), true, Lit.takeIf { status.torch }) { model.remote.torch(!status.torch) }
+        }
+        Control(R.drawable.ic_photo, null, stringResource(R.string.capture), live.live, null) {
+            renderer?.addFrameListener({ picture -> scope.launch { capture(context, picture) } }, 1f)
+        }
+    }
+}
+
+/** An icon over the picture, without background. [on] is its color while active. */
+@Composable
+private fun Control(@DrawableRes icon: Int, @DrawableRes fill: Int?, text: String, enabled: Boolean, on: Color?, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.size(52.dp, 48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .45f).semantics {
+        contentDescription = text
+        selected = on != null
+    },
+    Alignment.Center,
+) {
+    // A shadow, so that it is seen over anything.
+    Icon(painterResource(icon), null, Modifier.offset(y = 1.dp).size(24.dp), tint = Color.Black.copy(alpha = .55f))
+    if (on != null && fill != null) Icon(painterResource(fill), null, Modifier.size(24.dp), tint = on.copy(alpha = .3f))
+    Icon(painterResource(icon), null, Modifier.size(24.dp), tint = on ?: Color.White)
 }
 
 private suspend fun capture(context: Context, picture: Bitmap) {
@@ -128,45 +208,6 @@ private suspend fun capture(context: Context, picture: Bitmap) {
         runCatching { Gallery.save(context, name, video = false) { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) } }.isSuccess
     }
     Toast.makeText(context, if (saved) R.string.captured else R.string.not_saved, Toast.LENGTH_SHORT).show()
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon: Int, text: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) = Surface(
-    onClick = onClick,
-    modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f).semantics {
-        contentDescription = text
-        selected = active
-    },
-    enabled = enabled,
-    shape = RoundedCornerShape(12.dp),
-    color = if (active) Color(0x40F59E0B) else Palette.card,
-    border = BorderStroke(1.dp, if (active) Color(0xFFF59E0B) else Palette.line),
-) {
-    Box(Modifier.heightIn(min = 56.dp), Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(26.dp), tint = Palette.text) }
-}
-
-@Composable
-private fun BoxScope.Tags(recordingSince: Long?, night: Boolean) {
-    val lit = stringResource(R.string.live_badge)
-    Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(12.dp).background(Color(0xFFEF4444), CircleShape).semantics { contentDescription = lit })
-    if (recordingSince != null) {
-        var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-        LaunchedEffect(recordingSince) {
-            while (true) {
-                now = SystemClock.elapsedRealtime()
-                delay(500)
-            }
-        }
-        Text(
-            "REC " + durationText((now - recordingSince).coerceAtLeast(0)),
-            Modifier.align(Alignment.TopEnd).padding(12.dp).tag(Color(0xFFB91C1C)),
-            color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-        )
-    }
-    if (night) Icon(
-        painterResource(R.drawable.ic_moon), stringResource(R.string.low_light),
-        Modifier.align(Alignment.BottomStart).padding(12.dp).tag().size(18.dp), tint = Color.White,
-    )
 }
 
 fun durationText(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
@@ -195,19 +236,7 @@ fun BoxScope.Tile(model: LiveModel, live: LiveState, remote: RemoteState, name: 
 fun Flash(model: LiveModel, live: LiveState, remote: RemoteState, name: String, modifier: Modifier) {
     val status = remote.status?.takeIf { remote.connected && live.live && it.hasTorch && it.can.allows(Permission.NIGHT) } ?: return
     val label = stringResource(R.string.torch) + ", " + name
-    Surface(
-        onClick = { model.remote.torch(!status.torch) },
-        modifier = modifier.padding(6.dp).size(48.dp).semantics {
-            contentDescription = label
-            selected = status.torch
-        },
-        shape = CircleShape,
-        color = if (status.torch) Color(0xFFF59E0B) else Color.Black.copy(alpha = .55f),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_torch), null, Modifier.size(22.dp), tint = if (status.torch) Color.Black else Color.White)
-        }
-    }
+    Control(R.drawable.ic_torch, R.drawable.ic_torch_fill, label, true, Lit.takeIf { status.torch }, modifier) { model.remote.torch(!status.torch) }
 }
 
 @Composable

@@ -50,6 +50,8 @@ class CameraControl(
     private val onVideo: (viewer: String, on: Boolean) -> Unit,
     private val onLight: (torch: Boolean, night: Night) -> Unit,
     private val onChange: () -> Unit,
+    /** Something started to move while keeping watch. */
+    private val onMovement: () -> Unit,
 ) {
     private val clips = ClipStore(context)
     private val channels = mutableMapOf<String, ControlChannel>()
@@ -183,7 +185,8 @@ class CameraControl(
             "video" -> onVideo(viewer, (order["on"] as? JsonPrimitive)?.booleanOrNull != false)
             "stop" -> transfers.remove(viewer)?.cancel()
             "del" -> scope.launch {
-                launch(Dispatchers.IO) { clips.delete(text("id")) }.join()
+                val ids = (order["ids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: listOf(text("id"))
+                launch(Dispatchers.IO) { ids.forEach(clips::delete) }.join()
                 clipsChanged()
             }
         }
@@ -285,7 +288,10 @@ class CameraControl(
 
     private fun recordingChanged(now: Recording) {
         if (recording == Recording.NONE) recordingSince = System.currentTimeMillis()
-        if (now == Recording.MOTION && recording != Recording.MOTION) alert()
+        if (now == Recording.MOTION && recording != Recording.MOTION) {
+            alert()
+            onMovement()
+        }
         recording = now
         onChange()
         broadcast()

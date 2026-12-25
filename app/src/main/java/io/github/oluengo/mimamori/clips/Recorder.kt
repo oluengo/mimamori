@@ -29,7 +29,7 @@ enum class Recording { NONE, MOTION, BY_HAND }
  * Callbacks arrive on its own threads.
  */
 class Recorder(
-    context: Context,
+    private val context: Context,
     private val sharedEgl: EglBase.Context,
     private val store: ClipStore,
     private val onRecording: (Recording) -> Unit,
@@ -59,6 +59,7 @@ class Recorder(
     private var egl: EglBase? = null
     private var drawer: VideoFrameDrawer? = null
     private var shader: GlRectDrawer? = null
+    private var stamp: Stamp? = null
     private var width = 0
     private var height = 0
     private var format: MediaFormat? = null
@@ -221,6 +222,7 @@ class Recorder(
         val surface = egl ?: return
         surface.makeCurrent()
         drawer?.drawFrame(frame, shader, null, 0, 0, width, height)
+        stamp?.draw(width, height)
         surface.swapBuffers(frame.timestampNs)
         drain()
     }
@@ -322,6 +324,7 @@ class Recorder(
         encoder.start()
         drawer = VideoFrameDrawer()
         shader = GlRectDrawer()
+        stamp = Stamp(context)
         width = w
         height = h
     }
@@ -330,6 +333,7 @@ class Recorder(
         finishClip()
         drawer?.release()
         shader?.release()
+        stamp?.release()
         egl?.release()
         codec?.let {
             runCatching { it.stop() }
@@ -337,6 +341,7 @@ class Recorder(
         }
         drawer = null
         shader = null
+        stamp = null
         egl = null
         codec = null
         format = null

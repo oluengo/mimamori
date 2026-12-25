@@ -2,6 +2,7 @@ package io.github.oluengo.mimamori
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +22,7 @@ import io.github.oluengo.mimamori.ui.ModeScreen
 import io.github.oluengo.mimamori.ui.UpdateQuestion
 import io.github.oluengo.mimamori.ui.ViewerPairingScreen
 import io.github.oluengo.mimamori.ui.isDark
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
+        if (savedInstanceState == null) show(intent)
         Store(this).settleUpdates()
         Appearance.load(Store(this))
         setContent {
@@ -47,6 +50,7 @@ class MainActivity : ComponentActivity() {
                     if (next == null) CameraService.stop(context)
                     store.mode = next
                     mode = next
+                    ViewerService.update(context)
                 }
                 mode?.let { UpdateQuestion(it) }
                 when (mode) {
@@ -58,9 +62,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        show(intent)
+    }
+
+    /** From a notification: straight to that camera. */
+    private fun show(intent: Intent) {
+        intent.getStringExtra(CAMERA)?.let { toShow.value = it }
+    }
+
     override fun attachBaseContext(context: Context) = super.attachBaseContext(Appearance.wrap(context))
 
     companion object {
         const val FROM_BOOT = "from_boot"
+        const val CAMERA = "camera"
+
+        /** Camera whose notification was tapped, until its live view is on screen. */
+        val toShow = MutableStateFlow<String?>(null)
     }
 }

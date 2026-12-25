@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+Update both phones.
+
+- Viewer's main screen: smaller icons over the picture, without boxes, and with color when they are on: watching in green, recording in red, flash in yellow. One camera fills the screen from side to side.
+- Recordings carry the date and time, with seconds, written on the video. The list is sorted by day, also with seconds.
+- Notifications on the viewer's phone when something moves, without any account: Settings, "Alerts". Off by default. The phone keeps listening in the background, for which Android shows a small fixed notice. Tap one to open that camera live.
+- Clips: choose several, or all, and save or delete them at once. Touch and hold one, or "Select".
+
 ## 0.8.0
 
 Update both phones.

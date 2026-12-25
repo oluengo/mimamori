@@ -121,7 +121,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun remove(viewer: Peer) = saveViewers(store.viewers.filter { it.pubkey != viewer.pubkey })
 
-    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer.copy(alerts = it.alerts) else it })
+    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer.copy(alerts = it.alerts, notify = it.notify) else it })
 
     private fun saveViewers(viewers: List<Peer>) {
         store.viewers = viewers

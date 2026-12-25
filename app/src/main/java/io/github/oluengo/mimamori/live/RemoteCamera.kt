@@ -14,7 +14,10 @@ import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Recording
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -88,7 +91,14 @@ data class CameraStatus(
 }
 
 /** A clip on its way here; [file] once it is complete. */
-data class Download(val clip: Clip, val received: Long = 0, val file: File? = null, val failed: Boolean = false)
+data class Download(
+    val clip: Clip,
+    val received: Long = 0,
+    val file: File? = null,
+    val failed: Boolean = false,
+    /** To play it, and not one of many to save. */
+    val shown: Boolean = true,
+)
 
 data class RemoteState(
     val connected: Boolean = false,
@@ -124,6 +134,9 @@ class RemoteCamera(app: Application) {
 
     private val _state = MutableStateFlow(RemoteState())
     val state = _state.asStateFlow()
+
+    /** Short name of the camera. */
+    val id: String get() = folder.name
 
     /** Each camera keeps its watched clips apart. */
     fun use(camera: String) {
@@ -189,9 +202,26 @@ class RemoteCamera(app: Application) {
 
     fun torch(on: Boolean) = order("torch", "on" to JsonPrimitive(on))
 
-    fun delete(clip: Clip) {
+    fun delete(clips: List<Clip>) {
         close()
-        order("del", "id" to JsonPrimitive(clip.id))
+        // One alone, as older cameras understand it.
+        if (clips.size == 1) order("del", "id" to JsonPrimitive(clips.single().id))
+        else order("del", "ids" to JsonArray(clips.map { JsonPrimitive(it.id) }))
+    }
+
+    /** Brings a clip without showing it. Null if it could not be; it waits a little if the connection is lost. */
+    suspend fun fetch(clip: Clip): File? {
+        try {
+            repeat(2) {
+                withTimeoutOrNull(30_000) { state.first { it.connected } } ?: return null
+                open(clip, shown = false)
+                val end = state.map { it.download }.first { it == null || it.clip.id != clip.id || it.file != null || it.failed }
+                if (end != null && end.clip.id == clip.id && end.file != null) return end.file
+            }
+            return null
+        } finally {
+            close()
+        }
     }
 
     /** Asks for the thumbnail once. */
@@ -199,10 +229,10 @@ class RemoteCamera(app: Application) {
         if (id !in _state.value.pictures && asked.add(id)) order("thumb", "id" to JsonPrimitive(id))
     }
 
-    fun open(clip: Clip) {
+    fun open(clip: Clip, shown: Boolean = true) {
         val file = File(folder, "${clip.id}.mp4")
         if (file.length() == clip.size) {
-            _state.update { it.copy(download = Download(clip, clip.size, file)) }
+            _state.update { it.copy(download = Download(clip, clip.size, file, shown = shown)) }
             return
         }
         // Keep only a few watched clips here; they stay on the camera.
@@ -214,7 +244,7 @@ class RemoteCamera(app: Application) {
             output = part.outputStream()
             received = 0
         }
-        _state.update { it.copy(download = Download(clip)) }
+        _state.update { it.copy(download = Download(clip, shown = shown)) }
         order("get", "id" to JsonPrimitive(clip.id), "n" to JsonPrimitive(current))
     }
 
@@ -252,7 +282,7 @@ class RemoteCamera(app: Application) {
                 output = null
                 file = File(folder, "${clip.id}.mp4").also { File(folder, "part").renameTo(it) }
             }
-            _state.update { if (it.download?.clip?.id == clip.id) it.copy(download = Download(clip, received, file)) else it }
+            _state.update { if (it.download?.clip?.id == clip.id) it.copy(download = it.download?.copy(received = received, file = file)) else it }
         }
     }
 

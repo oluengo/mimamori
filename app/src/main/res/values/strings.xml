@@ -57,7 +57,6 @@
     <string name="notification_ready">Camera ready</string>
     <string name="notification_live">Someone is watching the camera</string>
     <string name="notification_open">The camera is stopped. Tap to start it.</string>
-    <string name="live_badge">LIVE</string>
     <string name="live_picture">Live picture from the camera</string>
     <string name="live_connecting">Connecting…</string>
     <string name="live_slow">The camera is not answering. Check that Mimamori is running on the other phone.</string>
@@ -249,7 +248,7 @@
     <string name="relays_backup">For the copy</string>
     <string name="relays_alerts">Where alerts arrive</string>
     <string name="alerts_need_account">They need your Nostr account.</string>
-    <string name="alerts_camera_note">The camera writes to these people when it records movement. Each one turns it on in their viewer.</string>
+    <string name="alerts_camera_note">The camera tells these people when it records movement. Each one turns it on in their viewer.</string>
     <string name="alerts_nobody">Nobody yet.</string>
     <string name="alerts_count">On: %1$d</string>
     <string name="people_viewer_note">They are managed on the camera’s phone.</string>
@@ -262,4 +261,29 @@
     <string name="whats_new">What’s new</string>
     <string name="ask_update_tell">Shall I tell you about new versions?</string>
     <string name="ask_update_alone">Shall I update this camera by myself?</string>
+    <string name="select">Select</string>
+    <string name="select_all">All</string>
+    <string name="select_none">None</string>
+    <string name="saving_several">Saving %1$d of %2$d…</string>
+    <string name="saved_some">Saved %1$d of %2$d. The others could not be brought.</string>
+    <string name="notify_title">Notifications on this phone</string>
+    <string name="notify_on_note">Mimamori keeps listening in the background. Android makes it show a small fixed notice meanwhile, and it uses a little more battery.</string>
+    <string name="notify_off_note">You only find out when you open the app, or by a Nostr message if you turn it on.</string>
+    <string name="notify_blocked">Android does not let Mimamori show notifications.</string>
+    <string name="android_settings">Open Android’s settings</string>
+    <string name="notify_sleep">So that they arrive at once with the screen off:</string>
+    <string name="notify_away">No answer now from: %1$s. The camera needs version 0.9.0 or later.</string>
+    <string name="notify_example">This is how they arrive:</string>
+    <string name="notify_tap">Tap one to open the live view. One every 5 minutes at most for each camera.</string>
+    <string name="notify_listening">Listening to your cameras</string>
+    <string name="motion_in">Movement in %1$s</string>
+    <string name="nostr_message">Nostr message</string>
+    <plurals name="selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="delete_several">
+        <item quantity="one">Delete this video from the camera? It cannot be undone.</item>
+        <item quantity="other">Delete %1$d videos from the camera? It cannot be undone.</item>
+    </plurals>
 </resources>
