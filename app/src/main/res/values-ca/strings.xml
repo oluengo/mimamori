@@ -115,12 +115,12 @@
     <string name="settings_offline">Connecta’t a la càmera per canviar-ne els ajustos.</string>
     <string name="this_phone">Aquest mòbil</string>
     <string name="camera_home_note">Funciona amb la pantalla apagada. La càmera només s’usa en vigilar, en gravar o mentre algú mira.</string>
-    <string name="torch">Llanterna</string>
+    <string name="torch">Flaix</string>
     <string name="low_light">Poca llum</string>
     <string name="automatic">Auto</string>
     <string name="always">Sempre</string>
     <string name="never">Mai</string>
-    <string name="low_light_note">A les fosques, menys imatges per segon per captar més llum. Sense gens de llum cal la llanterna.</string>
+    <string name="low_light_note">A les fosques, menys imatges per segon per captar més llum. Sense gens de llum cal el flaix.</string>
     <string name="auto_update">Cercar actualitzacions</string>
     <string name="version">Versió %1$s</string>
     <string name="update_available">Ja hi ha Mimamori %1$s</string>
@@ -133,7 +133,7 @@
     <string name="can_see">Veure el directe</string>
     <string name="can_only_see">Només veu el directe</string>
     <string name="can_watch">Activar i pausar la vigilància</string>
-    <string name="can_night">Poca llum i llanterna</string>
+    <string name="can_night">Poca llum i flaix</string>
     <string name="can_clips">Veure i desar clips</string>
     <string name="can_full">Control total: també gravar, eliminar i ajustos</string>
     <string name="can_everything">Control total</string>
@@ -223,4 +223,6 @@
     <string name="copy_from_note">Aquesta càmera agafa els seus ajustos. Les seves persones s’afegeixen quan s’accepti al mòbil de la càmera.</string>
     <string name="ask_again">Demanar vincular-se</string>
     <string name="ask_again_note">Aquesta càmera no coneix aquest mòbil. Obre «Persones» a la càmera i demana-ho des d’aquí.</string>
+    <string name="night_working">Funcionant ara</string>
+    <string name="night_waiting">Ara no cal, o la càmera està tancada</string>
 </resources>

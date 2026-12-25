@@ -184,9 +184,30 @@ fun BoxScope.Tile(model: LiveModel, live: LiveState, remote: RemoteState, name: 
     }
     if (!live.live) Problem(live)
     val status = remote.status?.takeIf { remote.connected && live.live }
-    Text(name, Modifier.align(Alignment.BottomStart).padding(8.dp).tag(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val title = if (status?.nightNow == true) name + " · " + stringResource(R.string.low_light) else name
+    Text(title, Modifier.align(Alignment.BottomStart).padding(8.dp).tag(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     if (status != null && status.recording != Recording.NONE) {
-        Text("REC", Modifier.align(Alignment.TopEnd).padding(8.dp).tag(Color(0xFFB91C1C)), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("REC", Modifier.align(Alignment.TopStart).padding(8.dp).tag(Color(0xFFB91C1C)), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The camera phone's light, over its picture. Only where it can be used. */
+@Composable
+fun Flash(model: LiveModel, live: LiveState, remote: RemoteState, name: String, modifier: Modifier) {
+    val status = remote.status?.takeIf { remote.connected && live.live && it.hasTorch && it.can.allows(Permission.NIGHT) } ?: return
+    val label = stringResource(R.string.torch) + ", " + name
+    Surface(
+        onClick = { model.remote.torch(!status.torch) },
+        modifier = modifier.padding(6.dp).size(48.dp).semantics {
+            contentDescription = label
+            selected = status.torch
+        },
+        shape = CircleShape,
+        color = if (status.torch) Color(0xFFF59E0B) else Color.Black.copy(alpha = .55f),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_torch), null, Modifier.size(22.dp), tint = if (status.torch) Color.Black else Color.White)
+        }
     }
 }
 

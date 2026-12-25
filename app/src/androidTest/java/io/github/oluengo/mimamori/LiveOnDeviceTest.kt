@@ -182,6 +182,10 @@ class LiveOnDeviceTest {
             onMain { remote.torch(false) }
             waitFor("the light to go off") { !remote.state.value.status!!.torch }
         }
+        onMain { remote.set("night", Night.AUTO.name) }
+        waitFor("automatic to end it in a lit room") { !remote.state.value.status!!.nightNow }
+        onMain { remote.set("night", Night.ON.name) }
+        waitFor("the night exposure again") { remote.state.value.status!!.nightNow }
         onMain { remote.set("night", Night.OFF.name) }
         waitFor("the normal exposure") { !remote.state.value.status!!.nightNow }
         onMain { remote.set("night", Night.AUTO.name) }

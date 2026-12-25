@@ -116,12 +116,12 @@
     <string name="settings_offline">Connect to the camera to change its settings.</string>
     <string name="this_phone">This phone</string>
     <string name="camera_home_note">Works with the screen off. The camera is only used while keeping watch, recording, or while someone is watching.</string>
-    <string name="torch">Light</string>
+    <string name="torch">Flash</string>
     <string name="low_light">Low light</string>
     <string name="automatic">Auto</string>
     <string name="always">Always</string>
     <string name="never">Never</string>
-    <string name="low_light_note">In the dark, fewer pictures per second to gather more light. In complete darkness it needs a light.</string>
+    <string name="low_light_note">In the dark, fewer pictures per second to gather more light. With no light at all, the flash is needed.</string>
     <string name="auto_update">Look for updates</string>
     <string name="version">Version %1$s</string>
     <string name="update_available">Mimamori %1$s is available</string>
@@ -134,7 +134,7 @@
     <string name="can_see">See live</string>
     <string name="can_only_see">Only sees the live view</string>
     <string name="can_watch">Turn keeping watch on and off</string>
-    <string name="can_night">Low light and flashlight</string>
+    <string name="can_night">Low light and flash</string>
     <string name="can_clips">See and save clips</string>
     <string name="can_full">Full control: also record, delete and settings</string>
     <string name="can_everything">Full control</string>
@@ -224,4 +224,6 @@
     <string name="copy_from_note">This camera takes its settings. Its people are added once accepted on the camera phone.</string>
     <string name="ask_again">Ask to be linked</string>
     <string name="ask_again_note">This camera does not know this phone. Open “People” on the camera and ask from here.</string>
+    <string name="night_working">Working now</string>
+    <string name="night_waiting">Not needed now, or the camera is closed</string>
 </resources>

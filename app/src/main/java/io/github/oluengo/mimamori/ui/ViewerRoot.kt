@@ -292,6 +292,7 @@ private fun Mosaic(cameras: List<Linked>, onChoose: (Linked) -> Unit) = Column(v
                     Box(Modifier.weight(1f).fillMaxHeight().background(Palette.dark), Alignment.Center) {
                         Tile(camera.model, camera.live, camera.remote, camera.name)
                         Box(Modifier.fillMaxSize().clickable(onClickLabel = camera.name) { onChoose(camera) })
+                        Flash(camera.model, camera.live, camera.remote, camera.name, Modifier.align(Alignment.TopEnd))
                     }
                 }
             }

@@ -2,8 +2,10 @@ package io.github.oluengo.mimamori
 
 import io.github.oluengo.mimamori.live.Exposure
 import io.github.oluengo.mimamori.live.Night
+import io.github.oluengo.mimamori.live.NightAssist
 import io.github.oluengo.mimamori.live.NightControl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,5 +90,43 @@ class NightControlTest {
         val dark = Room(light = 0.05)
         dark.wait(60, Night.OFF)
         assertNull(dark.control.exposure)
+    }
+
+    @Test fun fromAlwaysToAutomatic() {
+        val lit = Room(light = 5.0)
+        val normal = lit.wait(5)
+        assertTrue("it shows", lit.wait(20, Night.ON) > normal * 1.1)
+        lit.wait(2)
+        assertNull(lit.control.exposure)
+        lit.wait(60)
+        assertNull(lit.control.exposure)
+
+        val dark = Room(light = 0.2)
+        dark.wait(20, Night.ON)
+        dark.wait(10)
+        assertNotNull(dark.control.exposure)
+    }
+
+    @Test fun assistsPhonesThatDoNotObey() {
+        val assist = NightAssist()
+        var now = 0L
+        fun wait(seconds: Int, mode: Night, brightness: Float, total: Long) = repeat(seconds) {
+            now += 1000
+            assist.update(now, mode, brightness, Exposure(total, 100))
+        }
+        wait(1, Night.ON, 110f, 1_000_000)
+        assertTrue(assist.on)
+        wait(5, Night.AUTO, 110f, 1_000_000)
+        assertFalse(assist.on)
+        wait(2, Night.AUTO, 20f, 60_000_000)
+        assertFalse(assist.on)
+        wait(5, Night.AUTO, 20f, 60_000_000)
+        assertTrue(assist.on)
+        wait(30, Night.AUTO, 90f, 60_000_000)
+        assertTrue(assist.on)
+        wait(5, Night.AUTO, 110f, 5_000_000)
+        assertFalse(assist.on)
+        wait(9, Night.OFF, 5f, 60_000_000)
+        assertFalse(assist.on)
     }
 }

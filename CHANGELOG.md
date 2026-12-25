@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+Update both phones.
+
+- Low light: going from "Always" back to "Auto" had no effect; now it does. "Always" also gives a brighter picture.
+- Low light on phones that kept their exposure short: the camera now lets them slow down, and if they still do not obey, uses their automatic exposure with more light.
+- The settings say whether low light is working right now.
+- Flash button on each camera when you see them all.
+
 ## 0.6.0
 
 Update both phones.

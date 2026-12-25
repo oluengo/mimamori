@@ -60,7 +60,10 @@ class PhoneCamera(
     private var automatic: Exposure? = null
     private var measuredAt = 0L
     private var applied: Exposure? = null
-    private val control = nightControl()
+    private var control = nightControl()
+    private val assist = NightAssist()
+    private var ignored = 0
+    private var wasNight = false
 
     @SuppressLint("MissingPermission")
     fun start() {
@@ -146,11 +149,23 @@ class PhoneCamera(
 
     private val results = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
-            if (applied != null) return
             val time = result[CaptureResult.SENSOR_EXPOSURE_TIME] ?: return
+            applied?.let {
+                if (request[CaptureRequest.SENSOR_EXPOSURE_TIME] == it.timeNs) obeyed(it.timeNs, time)
+                return
+            }
             val iso = result[CaptureResult.SENSOR_SENSITIVITY] ?: return
             automatic = Exposure(time, iso)
         }
+    }
+
+    /** Some phones accept a long exposure and then make a short one: theirs does it better. */
+    private fun obeyed(asked: Long, made: Long) {
+        ignored = if (made < asked / 2) ignored + 1 else 0
+        if (ignored < 15 || control == null) return
+        Log.w("Mimamori", "Camera: asked for $asked ns, made $made ns; using its automatic exposure")
+        control = null
+        request()
     }
 
     private fun request() {
@@ -165,8 +180,15 @@ class PhoneCamera(
             val exposure = control?.exposure
             if (exposure == null) {
                 request[CaptureRequest.CONTROL_AE_MODE] = CameraMetadata.CONTROL_AE_MODE_ON
-                pace()?.let { request[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it }
+                if (control == null && assist.on) {
+                    slowest()?.let { request[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it }
+                    features[CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE]?.let { request[CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION] = compensation(it) }
+                } else {
+                    pace()?.let { request[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it }
+                }
             } else {
+                // Without this, the template's 30 pictures per second keep many phones from exposing any longer.
+                slowest()?.let { request[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it }
                 request[CaptureRequest.CONTROL_AE_MODE] = CameraMetadata.CONTROL_AE_MODE_OFF
                 request[CaptureRequest.SENSOR_EXPOSURE_TIME] = exposure.timeNs
                 request[CaptureRequest.SENSOR_SENSITIVITY] = exposure.iso
@@ -187,6 +209,15 @@ class PhoneCamera(
     /** The range closest to the wanted speed; among equals, the one that can slow down for light. */
     private fun pace(): Range<Int>? = features[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]
         ?.minWithOrNull(compareBy({ abs(it.upper - fps) }, { it.lower }))
+
+    private fun slowest(): Range<Int>? = features[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]
+        ?.minWithOrNull(compareBy({ it.lower }, { abs(it.upper - fps) }))
+
+    /** Up to one and a half steps brighter. */
+    private fun compensation(range: Range<Int>): Int {
+        val step = features[CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP]?.toFloat()?.takeIf { it > 0 } ?: return 0
+        return (1.5f / step).toInt().coerceIn(range.lower, range.upper)
+    }
 
     private fun nightControl(): NightControl? {
         val abilities = features[CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES] ?: intArrayOf()
@@ -216,7 +247,6 @@ class PhoneCamera(
 
     private fun measure(frame: VideoFrame) {
         val now = SystemClock.elapsedRealtime()
-        val control = control ?: return
         if (now - measuredAt < 700) return
         measuredAt = now
         val small = frame.buffer.cropAndScale(0, 0, frame.buffer.width, frame.buffer.height, SAMPLE, SAMPLE)
@@ -226,11 +256,13 @@ class PhoneCamera(
         var sum = 0L
         for (y in 0 until SAMPLE) for (x in 0 until SAMPLE) sum += picture.dataY.get(y * picture.strideY + x).toInt() and 0xff
         picture.release()
-        val before = control.exposure
-        val next = control.update(now, night, sum / (SAMPLE * SAMPLE).toFloat(), automatic)
-        if (next == before) return
-        request()
-        if ((next == null) != (before == null)) onNight(next != null)
+        val brightness = sum / (SAMPLE * SAMPLE).toFloat()
+        val control = control
+        val before = control?.exposure to assist.on
+        val on = if (control != null) control.update(now, night, brightness, automatic) != null else assist.update(now, night, brightness, automatic)
+        if (control?.exposure to assist.on != before) request()
+        if (on != wasNight) onNight(on)
+        wasNight = on
     }
 
     companion object {

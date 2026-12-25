@@ -115,12 +115,12 @@
     <string name="settings_offline">Conéctate a la cámara para cambiar sus ajustes.</string>
     <string name="this_phone">Este móvil</string>
     <string name="camera_home_note">Funciona con la pantalla apagada. La cámara solo se usa al vigilar, al grabar o mientras alguien mira.</string>
-    <string name="torch">Linterna</string>
+    <string name="torch">Flash</string>
     <string name="low_light">Poca luz</string>
     <string name="automatic">Auto</string>
     <string name="always">Siempre</string>
     <string name="never">Nunca</string>
-    <string name="low_light_note">A oscuras, menos imágenes por segundo para captar más luz. Sin nada de luz hace falta la linterna.</string>
+    <string name="low_light_note">A oscuras, menos imágenes por segundo para captar más luz. Sin nada de luz hace falta el flash.</string>
     <string name="auto_update">Buscar actualizaciones</string>
     <string name="version">Versión %1$s</string>
     <string name="update_available">Ya está Mimamori %1$s</string>
@@ -133,7 +133,7 @@
     <string name="can_see">Ver el directo</string>
     <string name="can_only_see">Solo ve el directo</string>
     <string name="can_watch">Activar y pausar la vigilancia</string>
-    <string name="can_night">Poca luz y linterna</string>
+    <string name="can_night">Poca luz y flash</string>
     <string name="can_clips">Ver y guardar clips</string>
     <string name="can_full">Control total: también grabar, eliminar y ajustes</string>
     <string name="can_everything">Control total</string>
@@ -223,4 +223,6 @@
     <string name="copy_from_note">Esta cámara toma sus ajustes. Sus personas se añaden cuando se acepte en el móvil de la cámara.</string>
     <string name="ask_again">Pedir vincularse</string>
     <string name="ask_again_note">Esta cámara no conoce este móvil. Abre «Personas» en la cámara y pídelo desde aquí.</string>
+    <string name="night_working">Funcionando ahora</string>
+    <string name="night_waiting">Ahora no hace falta, o la cámara está cerrada</string>
 </resources>
