@@ -42,8 +42,18 @@ class Entry(@DrawableRes val icon: Int, val title: String, val summary: String? 
 
 /** The settings, as an index in blocks; each entry opens its own page. */
 @Composable
-fun SettingsIndex(vararg blocks: List<Entry>) = blocks.filter { it.isNotEmpty() }.forEach { block ->
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), Palette.card, border = BorderStroke(1.dp, Palette.line)) {
+fun SettingsIndex(own: List<Entry>, common: List<Entry>) {
+    // What is Mimamori's own stands out; the rest is the same in all the apps.
+    EntryList(own, stands = true)
+    EntryList(common)
+}
+
+@Composable
+fun EntryList(block: List<Entry>, stands: Boolean = false) {
+    Surface(
+        Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), if (stands) Palette.soft else Palette.card,
+        border = BorderStroke(1.dp, if (stands) Palette.accent.copy(alpha = .35f) else Palette.line),
+    ) {
         Column {
             block.forEachIndexed { index, entry ->
                 if (index > 0) HorizontalDivider(Modifier.padding(start = 66.dp), color = Palette.line)
@@ -52,7 +62,7 @@ fun SettingsIndex(vararg blocks: List<Entry>) = blocks.filter { it.isNotEmpty() 
                     Arrangement.spacedBy(14.dp),
                     Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(38.dp).background(Palette.soft, CircleShape), Alignment.Center) {
+                    Box(Modifier.size(38.dp).background(if (stands) Palette.card else Palette.soft, CircleShape), Alignment.Center) {
                         Icon(painterResource(entry.icon), null, Modifier.size(20.dp), tint = Palette.accent)
                     }
                     Column(Modifier.weight(1f)) {

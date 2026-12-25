@@ -18,6 +18,7 @@ import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.ui.CameraRoot
 import io.github.oluengo.mimamori.ui.MimamoriTheme
 import io.github.oluengo.mimamori.ui.ModeScreen
+import io.github.oluengo.mimamori.ui.UpdateQuestion
 import io.github.oluengo.mimamori.ui.ViewerPairingScreen
 import io.github.oluengo.mimamori.ui.isDark
 
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
+        Store(this).settleUpdates()
         Appearance.load(Store(this))
         setContent {
             val dark = isDark()
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
                     store.mode = next
                     mode = next
                 }
+                mode?.let { UpdateQuestion(it) }
                 when (mode) {
                     null -> ModeScreen(::choose)
                     Mode.CAMERA -> CameraRoot(onChangeMode = { choose(null) })

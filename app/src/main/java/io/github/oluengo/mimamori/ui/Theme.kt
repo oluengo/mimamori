@@ -21,7 +21,7 @@ import io.github.oluengo.mimamori.Store
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
-enum class Theme(@StringRes val label: Int) { AUTO(R.string.automatic), LIGHT(R.string.theme_light), DARK(R.string.theme_dark) }
+enum class Theme(@StringRes val label: Int) { AUTO(R.string.theme_system), LIGHT(R.string.theme_light), DARK(R.string.theme_dark) }
 
 enum class Accent(@StringRes val label: Int, val light: Color, val lightSoft: Color, val dark: Color, val darkSoft: Color) {
     BLUE(R.string.accent_blue, Color(0xFF1D4ED8), Color(0xFFE1E9FC), Color(0xFF7EA6FF), Color(0xFF1B2542)),

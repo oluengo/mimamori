@@ -57,10 +57,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.mimamori.CameraService
 import io.github.oluengo.mimamori.PhoneState
+import io.github.oluengo.mimamori.Mode
+import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.ServiceState
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.Tailscale
+import io.github.oluengo.mimamori.allows
+import io.github.oluengo.mimamori.live.CameraStatus
+import io.github.oluengo.mimamori.nostr.Keys
+import io.github.oluengo.mimamori.nostr.Nip19
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -137,7 +143,11 @@ fun CameraRoot(onChangeMode: () -> Unit) {
     }
 }
 
-private enum class Page { HOME, INDEX, PEOPLE, WATCH, PICTURE, PHONE, APPEARANCE, ABOUT }
+private enum class Page(val title: Int = R.string.tab_settings) {
+    HOME, INDEX,
+    CAMERA(R.string.mode_camera), ALERTS(R.string.alerts), RECORDINGS(R.string.recordings), PEOPLE(R.string.people), WEB(R.string.web_viewer),
+    GENERAL(R.string.general), NOSTR(R.string.nostr), UPDATES(R.string.updates), PRIVACY(R.string.privacy), ABOUT(R.string.about),
+}
 
 @Composable
 private fun rememberPhone(): PhoneState {
@@ -231,7 +241,6 @@ private fun Health(good: Boolean, text: String) = Row(Modifier, Arrangement.spac
 
 @Composable
 private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store, onOpen: (Page) -> Unit, onToggle: () -> Unit, onChangeMode: () -> Unit) {
-    val context = LocalContext.current
     val back = { onOpen(if (page == Page.INDEX) Page.HOME else Page.INDEX) }
     BackHandler(onBack = back)
     // Asked again now and then: a viewer may be changing it too.
@@ -244,63 +253,65 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
     }
     val set: SetCamera = { key, value -> CameraService.current?.setOwn(key, value) }
     Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
-        val title = when (page) {
-            Page.WATCH -> R.string.watch_settings
-            Page.PICTURE -> R.string.picture_settings
-            Page.PHONE -> R.string.this_phone
-            Page.APPEARANCE -> R.string.appearance
-            Page.ABOUT -> R.string.about
-            else -> R.string.tab_settings
-        }
-        PageHeader(stringResource(title), back)
+        PageHeader(stringResource(page.title), back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
             val current = status
             when (page) {
-                Page.WATCH -> if (current == null) Note(stringResource(R.string.start_first)) else WatchSettings(current, set, null)
-                Page.PICTURE -> if (current == null) Note(stringResource(R.string.start_first)) else PictureSettings(current, set)
-                Page.APPEARANCE -> AppearanceSettings()
-                Page.ABOUT -> AboutPage()
-                Page.PHONE -> {
-                    val phone = rememberPhone()
-                    Section {
-                        if (current != null) {
-                            NameSetting(current, set)
-                            WebSetting(current, set)
-                        }
-                        UpdateSwitch()
-                    }
-                    if (!phone.unrestricted || !phone.canAutostart) Section {
-                        if (!phone.unrestricted) PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
-                            @SuppressLint("BatteryLife")
-                            val action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-                            openSettings(context, action)
-                        }
-                        if (!phone.canAutostart) PlainButton(stringResource(R.string.autostart), Modifier.fillMaxWidth()) {
-                            Toast.makeText(context, R.string.autostart_hint, Toast.LENGTH_LONG).show()
-                            openSettings(context, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                        }
-                    }
-                    Section {
-                        PlainButton(stringResource(if (service.running) R.string.stop_camera else R.string.start_camera), Modifier.fillMaxWidth(), onToggle)
-                        PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
-                    }
-                    Note(stringResource(R.string.camera_home_note))
+                Page.CAMERA -> ThisCamera(current, set, service, onToggle, onChangeMode)
+                Page.ALERTS -> Section {
+                    Note(stringResource(R.string.alerts_camera_note))
+                    val told = store.viewers.filter { it.alerts.isNotEmpty() && it.permissions.allows(Permission.CLIPS) }
+                    Note(if (told.isEmpty()) stringResource(R.string.alerts_nobody) else told.joinToString("\n") { "· " + it.name }, color = Palette.text)
                 }
+                Page.RECORDINGS -> if (current == null) Note(stringResource(R.string.start_first)) else WatchSettings(current, set, null)
+                Page.WEB -> if (current == null) Note(stringResource(R.string.start_first)) else WebPage(listOf(Triple(current.name, current, set)))
+                Page.GENERAL -> GeneralPage()
+                Page.NOSTR -> CameraNostrPage(remember { Nip19.npub(Keys.publicKey(store.privateKey(Mode.CAMERA))) }, service.relayUp)
+                Page.UPDATES -> UpdatesPage(Mode.CAMERA)
+                Page.PRIVACY -> PrivacyPage(Mode.CAMERA)
+                Page.ABOUT -> AboutPage()
                 else -> SettingsIndex(
-                    listOf(Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, store.viewers.size)) { onOpen(Page.PEOPLE) }),
                     listOf(
-                        Entry(R.drawable.ic_shield, stringResource(R.string.watch_settings), current?.let { stringResource(R.string.sensitivity, it.sensitivity) }) { onOpen(Page.WATCH) },
-                        Entry(R.drawable.ic_image, stringResource(R.string.picture_settings), current?.let { "${it.lines}p" }) { onOpen(Page.PICTURE) },
+                        Entry(R.drawable.ic_camera, stringResource(R.string.mode_camera), current?.let { "${it.name} · ${it.lines}p" } ?: stringResource(R.string.state_off)) { onOpen(Page.CAMERA) },
+                        Entry(R.drawable.ic_bell, stringResource(R.string.alerts), stringResource(R.string.alerts_count, store.viewers.count { it.alerts.isNotEmpty() })) { onOpen(Page.ALERTS) },
+                        Entry(R.drawable.ic_clips, stringResource(R.string.recordings), stringResource(R.string.sensitivity, store.sensitivity)) { onOpen(Page.RECORDINGS) },
+                        Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, store.viewers.size)) { onOpen(Page.PEOPLE) },
+                        Entry(R.drawable.ic_web, stringResource(R.string.web_viewer), stringResource(if (store.web) R.string.on else R.string.off)) { onOpen(Page.WEB) },
                     ),
-                    listOf(
-                        Entry(R.drawable.ic_brush, stringResource(R.string.appearance)) { onOpen(Page.APPEARANCE) },
-                        Entry(R.drawable.ic_phone, stringResource(R.string.this_phone)) { onOpen(Page.PHONE) },
-                        Entry(R.drawable.ic_info, stringResource(R.string.about)) { onOpen(Page.ABOUT) },
-                    ),
+                    commonEntries(Mode.CAMERA) { onOpen(Page.valueOf(it.name)) },
                 )
             }
         }
     }
+}
+
+/** What is only about this phone as a camera. */
+@Composable
+private fun ThisCamera(status: CameraStatus?, set: SetCamera, service: ServiceState, onToggle: () -> Unit, onChangeMode: () -> Unit) {
+    val context = LocalContext.current
+    val phone = rememberPhone()
+    if (status == null) {
+        Note(stringResource(R.string.start_first))
+    } else {
+        Section { NameSetting(status, set) }
+        PictureSettings(status, set)
+    }
+    if (!phone.unrestricted || !phone.canAutostart) Section(stringResource(R.string.this_phone)) {
+        if (!phone.unrestricted) PlainButton(stringResource(R.string.battery_optimization), Modifier.fillMaxWidth()) {
+            @SuppressLint("BatteryLife")
+            val action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            openSettings(context, action)
+        }
+        if (!phone.canAutostart) PlainButton(stringResource(R.string.autostart), Modifier.fillMaxWidth()) {
+            Toast.makeText(context, R.string.autostart_hint, Toast.LENGTH_LONG).show()
+            openSettings(context, Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+        }
+    }
+    Section {
+        PlainButton(stringResource(if (service.running) R.string.stop_camera else R.string.start_camera), Modifier.fillMaxWidth(), onToggle)
+        PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
+    }
+    Note(stringResource(R.string.camera_home_note))
 }
 
 private fun openSettings(context: Context, action: String) {

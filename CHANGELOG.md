@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+Update both phones.
+
+- Settings in the same order as Usus, Wavestr and Tansu: first what is Mimamori's own (cameras, alerts, recordings, people and permissions, web viewer), then General, Nostr, Updates, Privacy and About. Nothing has been removed.
+- The viewer's main screen uses only icons, and the picture gets more room.
+- Updates: a page of their own, with what is installed, "Look now" and the release notes. New installations ask once whether to tell you about new versions; if you already had updates on, they stay on. It looks once a day at most.
+- Privacy: a list of everything the app connects to, and whether it is using it now.
+- Language can be chosen by its name, or left to the phone.
+
 ## 0.7.1
 
 - "Look now" button for updates, in "This phone". It works even with automatic updates turned off.

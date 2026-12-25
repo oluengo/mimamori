@@ -90,7 +90,7 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                     }
                 }
             }
-            if (live.live) Tags(live, status?.takeIf { it.recording != Recording.NONE }?.recordingSince, status?.nightNow == true) else Problem(live)
+            if (live.live) Tags(status?.takeIf { it.recording != Recording.NONE }?.recordingSince, status?.nightNow == true) else Problem(live)
         }
         if (choosingZone && status != null) {
             Note(stringResource(R.string.zone_help))
@@ -118,7 +118,6 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, choosingZone
                     renderer?.addFrameListener({ picture -> scope.launch { capture(context, picture) } }, 1f)
                 }
             }
-            Note(stringResource(R.string.local_note))
         }
     }
 }
@@ -134,24 +133,22 @@ private suspend fun capture(context: Context, picture: Bitmap) {
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Action(@DrawableRes icon: Int, text: String, enabled: Boolean, active: Boolean = false, onClick: () -> Unit) = Surface(
     onClick = onClick,
-    modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f).semantics { selected = active },
+    modifier = Modifier.weight(1f).alpha(if (enabled) 1f else .45f).semantics {
+        contentDescription = text
+        selected = active
+    },
     enabled = enabled,
     shape = RoundedCornerShape(12.dp),
     color = if (active) Color(0x40F59E0B) else Palette.card,
     border = BorderStroke(1.dp, if (active) Color(0xFFF59E0B) else Palette.line),
 ) {
-    Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Palette.text)
-        Text(text, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
+    Box(Modifier.heightIn(min = 56.dp), Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(26.dp), tint = Palette.text) }
 }
 
 @Composable
-private fun BoxScope.Tags(live: LiveState, recordingSince: Long?, night: Boolean) {
-    Row(Modifier.align(Alignment.TopStart).padding(12.dp).tag(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(Color(0xFFEF4444), CircleShape))
-        Text(stringResource(R.string.live_badge), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-    }
+private fun BoxScope.Tags(recordingSince: Long?, night: Boolean) {
+    val lit = stringResource(R.string.live_badge)
+    Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(12.dp).background(Color(0xFFEF4444), CircleShape).semantics { contentDescription = lit })
     if (recordingSince != null) {
         var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
         LaunchedEffect(recordingSince) {
@@ -166,8 +163,10 @@ private fun BoxScope.Tags(live: LiveState, recordingSince: Long?, night: Boolean
             color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
         )
     }
-    val facts = listOfNotNull(if (night) stringResource(R.string.low_light) else null, "${live.lines}p", live.delayMs?.let { "$it ms" }).joinToString(" · ")
-    Text(facts, Modifier.align(Alignment.BottomStart).padding(12.dp).tag(), color = Color.White, fontSize = 11.sp)
+    if (night) Icon(
+        painterResource(R.drawable.ic_moon), stringResource(R.string.low_light),
+        Modifier.align(Alignment.BottomStart).padding(12.dp).tag().size(18.dp), tint = Color.White,
+    )
 }
 
 fun durationText(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)

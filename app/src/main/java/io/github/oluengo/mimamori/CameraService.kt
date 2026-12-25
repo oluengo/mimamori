@@ -75,6 +75,7 @@ class CameraService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        store.settleUpdates()
         if (relays == null) open()
         return START_STICKY
     }
@@ -135,7 +136,7 @@ class CameraService : Service() {
     private suspend fun update() {
         // What was found by hand is also installed by hand.
         if (!store.autoUpdate) return
-        Updater.check(this, hours = 24)
+        Updater.check(this)
         val release = Updater.state.value.available ?: return
         if (Updater.canInstallAlone(this) && Settings.canDrawOverlays(this)) {
             val idle = _state.value.watching == 0 && !_state.value.recording

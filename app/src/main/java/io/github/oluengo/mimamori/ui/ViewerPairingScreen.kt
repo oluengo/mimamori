@@ -49,7 +49,7 @@ fun ViewerPairingScreen(onChangeMode: () -> Unit, model: ViewerModel = viewModel
         Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
             PageHeader(stringResource(R.string.restore_nostr)) { restoring = false }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
-                NostrPage(account, emptyList()) {
+                NostrPage(account, emptyList(), onLeave = {}) {
                     restoring = false
                     model.back()
                 }

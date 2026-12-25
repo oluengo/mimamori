@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.account.AccountModel
+import io.github.oluengo.mimamori.nostr.Net
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
 
@@ -57,9 +59,9 @@ fun SignerCalls(model: AccountModel) {
     }
 }
 
-/** Account, alerts and backup, all in one. */
+/** Account, relays and backup. [relays] are those of the cameras, by name. */
 @Composable
-fun NostrPage(model: AccountModel, cameras: List<AlertSource>, onRestored: () -> Unit) {
+fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: (String) -> Unit, onRestored: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val account = state.account
     if (account == null) {
@@ -75,6 +77,9 @@ fun NostrPage(model: AccountModel, cameras: List<AlertSource>, onRestored: () ->
             }
             state.error?.let { Note(stringResource(it), color = Palette.danger) }
         }
+        if (relays.isNotEmpty()) Section(stringResource(R.string.relays)) {
+            relays.forEach { (camera, address) -> RelayLine("Citrine · $camera", address) }
+        }
         return
     }
 
@@ -83,28 +88,17 @@ fun NostrPage(model: AccountModel, cameras: List<AlertSource>, onRestored: () ->
         Text(npub.take(14) + "…" + npub.takeLast(8), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Note(if (account.bunker != null) "Bunker" else "Amber")
         PlainButton(stringResource(R.string.leave), Modifier.fillMaxWidth()) {
-            cameras.forEach { if (it.account == account.pubkey) it.onSet("") }
+            onLeave(account.pubkey)
             model.leave()
         }
     }
 
-    if (cameras.isNotEmpty()) Section(stringResource(R.string.alerts)) {
-        Note(stringResource(R.string.alerts_note))
-        cameras.forEach { camera ->
-            val on = camera.account == account.pubkey
-            SwitchRow(
-                camera.name,
-                if (camera.account == null) stringResource(R.string.not_connected) else null,
-                on,
-                enabled = camera.account != null,
-            ) { camera.onSet(if (it) account.pubkey else "") }
-            if (on) {
-                LinkButton(stringResource(R.string.test_alert), color = Palette.accent, onClick = camera.onTest)
-                camera.tested?.let {
-                    Note(stringResource(if (it) R.string.test_sent else R.string.test_failed), color = if (it) Palette.muted else Palette.danger)
-                }
-            }
-        }
+    val own by produceState<Pair<List<String>?, List<String>?>?>(null, account.pubkey) { value = Net.outbox(account.pubkey) to Net.inbox(account.pubkey) }
+    Section(stringResource(R.string.relays)) {
+        relays.forEach { (camera, address) -> RelayLine("Citrine · $camera", address) }
+        val none = stringResource(if (own == null) R.string.wait else R.string.no_relays)
+        RelayLine(stringResource(R.string.relays_backup), own?.first?.joinToString("\n") ?: none)
+        RelayLine(stringResource(R.string.relays_alerts), own?.second?.joinToString("\n") ?: none)
     }
 
     var choosingPassword by remember { mutableStateOf(false) }
@@ -137,6 +131,36 @@ fun NostrPage(model: AccountModel, cameras: List<AlertSource>, onRestored: () ->
         model.setPassword(it)
     }
     if (state.asksPassword) PasswordDialog(new = false, state.error?.let { stringResource(it) }, state.busy, model::cancelPassword) { model.unlock(it, onRestored) }
+}
+
+/** Which cameras tell this account when something moves. */
+@Composable
+fun AlertsPage(model: AccountModel, cameras: List<AlertSource>, onEnter: () -> Unit) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val account = state.account
+    Section {
+        Note(stringResource(R.string.alerts_note))
+        if (account == null) {
+            Note(stringResource(R.string.alerts_need_account), color = Palette.text)
+            MainButton(stringResource(R.string.enter), Modifier.fillMaxWidth(), onEnter)
+            return@Section
+        }
+        cameras.forEach { camera ->
+            val on = camera.account == account.pubkey
+            SwitchRow(
+                camera.name,
+                if (camera.account == null) stringResource(R.string.not_connected) else null,
+                on,
+                enabled = camera.account != null,
+            ) { camera.onSet(if (it) account.pubkey else "") }
+            if (on) {
+                LinkButton(stringResource(R.string.test_alert), color = Palette.accent, onClick = camera.onTest)
+                camera.tested?.let {
+                    Note(stringResource(if (it) R.string.test_sent else R.string.test_failed), color = if (it) Palette.muted else Palette.danger)
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -41,12 +41,15 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
@@ -66,10 +69,10 @@ private enum class Tab(val label: Int, @DrawableRes val icon: Int) {
     SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
 }
 
-private const val APPEARANCE = "appearance"
-private const val PHONE = "phone"
-private const val ABOUT = "about"
-private const val NOSTR = "nostr"
+private const val CAMERAS = "cameras"
+private const val ALERTS = "alerts"
+private const val PEOPLE = "people"
+private const val WEB = "web"
 
 /** A linked camera, with its connection. */
 private class Linked(val peer: Peer, val model: LiveModel, val live: LiveState, val remote: RemoteState) {
@@ -121,6 +124,10 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
     val seesClips = cameras.any { it.seesClips }
     if (tab == Tab.CLIPS && !seesClips) tab = Tab.LIVE
 
+    val alerts = cameras.filter { it.seesClips }.map {
+        AlertSource(it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
+    }
+
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -129,27 +136,34 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
 
     Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
         if (tab == Tab.SETTINGS && page != null) {
-            BackHandler { page = null }
-            val title = when (page) {
-                APPEARANCE -> stringResource(R.string.appearance)
-                PHONE -> stringResource(R.string.this_phone)
-                ABOUT -> stringResource(R.string.about)
-                NOSTR -> stringResource(R.string.nostr_page)
-                else -> cameras.find { it.peer.pubkey == page }?.name.orEmpty()
+            val common = Common.entries.find { it.name == page }
+            val camera = cameras.find { it.peer.pubkey == page }
+            val back = { page = if (camera != null) CAMERAS else null }
+            BackHandler(onBack = back)
+            val title = when {
+                common != null -> stringResource(common.title)
+                page == CAMERAS -> stringResource(R.string.cameras)
+                page == ALERTS -> stringResource(R.string.alerts)
+                page == PEOPLE -> stringResource(R.string.people)
+                page == WEB -> stringResource(R.string.web_viewer)
+                else -> camera?.name.orEmpty()
             }
-            PageHeader(title) { page = null }
+            PageHeader(title, back)
         } else {
             val one = shown.singleOrNull()
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp).heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Title(if (tab == Tab.SETTINGS) stringResource(R.string.tab_settings) else one?.name ?: stringResource(R.string.cameras), 24)
+            // With several, their names are enough of a title.
+            if (tab == Tab.SETTINGS || cameras.size == 1) {
+                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Title(if (tab == Tab.SETTINGS) stringResource(R.string.tab_settings) else one?.name.orEmpty(), 22) }
+                    if (tab != Tab.SETTINGS) one?.status?.let { StateDot(it) }
                 }
-                if (tab != Tab.SETTINGS) one?.status?.let { StatusPill(it) }
-            }
-            if (cameras.size > 1 && tab != Tab.SETTINGS) {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
-                    Chip(stringResource(R.string.all_cameras), selected == null) { chosen = null }
-                    cameras.forEach { Chip(it.name, selected == it.peer.pubkey) { chosen = it.peer.pubkey } }
+            } else {
+                Row(Modifier.padding(end = 20.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp), Arrangement.spacedBy(8.dp)) {
+                        Chip(stringResource(R.string.all_cameras), selected == null) { chosen = null }
+                        cameras.forEach { Chip(it.name, selected == it.peer.pubkey) { chosen = it.peer.pubkey } }
+                    }
+                    one?.status?.let { StateDot(it) }
                 }
             }
             UpdateNotice(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
@@ -162,20 +176,21 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
                 Tab.CLIPS -> ClipsTab(shown.filter { it.seesClips }.map { ClipSource(it.model.remote, it.name, it.remote) })
                 Tab.SETTINGS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                     when (page) {
-                        null -> Index(cameras, viewer::add) { page = it }
-                        APPEARANCE -> AppearanceSettings()
-                        ABOUT -> AboutPage()
-                        NOSTR -> NostrPage(
+                        null -> Index(cameras, account) { page = it }
+                        CAMERAS -> CameraList(cameras, viewer::add, onChangeMode) { page = it }
+                        ALERTS -> AlertsPage(account, alerts, onEnter = { page = Common.NOSTR.name })
+                        PEOPLE -> PeoplePage(cameras)
+                        WEB -> WebPage(cameras.map { Triple(it.name, it.status, it.model.remote::set) })
+                        Common.GENERAL.name -> GeneralPage()
+                        Common.NOSTR.name -> NostrPage(
                             account,
-                            cameras.filter { it.seesClips }.map {
-                                AlertSource(it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
-                            },
+                            relays = cameras.map { it.name to it.peer.relay },
+                            onLeave = { pubkey -> alerts.forEach { if (it.account == pubkey) it.onSet("") } },
                             onRestored = viewer::back,
                         )
-                        PHONE -> Section {
-                            UpdateSwitch()
-                            PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
-                        }
+                        Common.UPDATES.name -> UpdatesPage(Mode.VIEWER)
+                        Common.PRIVACY.name -> PrivacyPage(Mode.VIEWER)
+                        Common.ABOUT.name -> AboutPage()
                         else -> cameras.find { it.peer.pubkey == page }?.let { camera ->
                             CameraPage(
                                 camera,
@@ -187,7 +202,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
                                     tab = Tab.LIVE
                                 },
                                 onUnlink = {
-                                    page = null
+                                    page = CAMERAS
                                     viewer.unlink(camera.peer)
                                 },
                             )
@@ -201,37 +216,67 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
             Tab.entries.filter { it != Tab.CLIPS || seesClips }.forEach {
                 val current = it == tab
                 val color = if (current) Palette.accent else Palette.muted
-                Column(
-                    Modifier.weight(1f).heightIn(min = 64.dp).selectable(current, role = Role.Tab) {
+                val label = stringResource(it.label)
+                Box(
+                    Modifier.weight(1f).heightIn(min = 56.dp).selectable(current, role = Role.Tab) {
                         // A second touch goes back to the index.
                         page = null
                         tab = it
                         choosingZone = false
-                    },
-                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-                ) {
-                    Icon(painterResource(it.icon), null, Modifier.size(22.dp), tint = color)
-                    Text(stringResource(it.label), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                    }.semantics { contentDescription = label },
+                    Alignment.Center,
+                ) { Icon(painterResource(it.icon), null, Modifier.size(26.dp), tint = color) }
             }
         }
     }
 }
 
 @Composable
-private fun Index(cameras: List<Linked>, onAdd: () -> Unit, onOpen: (String) -> Unit) = SettingsIndex(
-    cameras.map {
-        val status = it.status
-        val summary = if (status == null) stringResource(R.string.not_connected) else statusText(status) + " · ${status.lines}p"
-        Entry(R.drawable.ic_camera, it.name, summary) { onOpen(it.peer.pubkey) }
-    } + Entry(R.drawable.ic_plus, stringResource(R.string.add_camera), onClick = onAdd),
-    listOf(Entry(R.drawable.ic_user, stringResource(R.string.nostr_page)) { onOpen(NOSTR) }),
-    listOf(
-        Entry(R.drawable.ic_brush, stringResource(R.string.appearance)) { onOpen(APPEARANCE) },
-        Entry(R.drawable.ic_phone, stringResource(R.string.this_phone)) { onOpen(PHONE) },
-        Entry(R.drawable.ic_info, stringResource(R.string.about)) { onOpen(ABOUT) },
-    ),
-)
+private fun Index(cameras: List<Linked>, account: AccountModel, onOpen: (String) -> Unit) {
+    val state by account.state.collectAsStateWithLifecycle()
+    val pubkey = state.account?.pubkey
+    val people = cameras.mapNotNull { it.remote.people }.flatten().distinctBy { it.pubkey }.size
+    SettingsIndex(
+        listOf(
+            Entry(R.drawable.ic_camera, stringResource(R.string.cameras), cameras.joinToString(" · ") { it.name }) { onOpen(CAMERAS) },
+            Entry(
+                R.drawable.ic_bell, stringResource(R.string.alerts),
+                if (pubkey == null) stringResource(R.string.no_account) else stringResource(R.string.alerts_count, cameras.count { it.status?.alerts == pubkey }),
+            ) { onOpen(ALERTS) },
+            Entry(R.drawable.ic_people, stringResource(R.string.people), stringResource(R.string.people_count, people)) { onOpen(PEOPLE) },
+            Entry(R.drawable.ic_web, stringResource(R.string.web_viewer), stringResource(if (cameras.any { it.status?.web == true }) R.string.on else R.string.off)) { onOpen(WEB) },
+        ),
+        commonEntries(Mode.VIEWER) { onOpen(it.name) },
+    )
+}
+
+@Composable
+private fun CameraList(cameras: List<Linked>, onAdd: () -> Unit, onChangeMode: () -> Unit, onOpen: (String) -> Unit) {
+    EntryList(
+        cameras.map {
+            val status = it.status
+            val summary = if (status == null) stringResource(R.string.not_connected) else statusText(status) + " · ${status.lines}p"
+            Entry(R.drawable.ic_camera, it.name, summary) { onOpen(it.peer.pubkey) }
+        } + Entry(R.drawable.ic_plus, stringResource(R.string.add_camera), onClick = onAdd),
+    )
+    PlainButton(stringResource(R.string.change_mode), Modifier.fillMaxWidth(), onChangeMode)
+}
+
+/** Only to look at: they are managed on the camera's phone. */
+@Composable
+private fun PeoplePage(cameras: List<Linked>) {
+    Note(stringResource(R.string.people_viewer_note))
+    cameras.forEach { camera ->
+        Section(camera.name) {
+            val people = camera.remote.people
+            when {
+                camera.status == null -> Note(stringResource(R.string.not_connected))
+                people == null || !camera.status.can.allows(Permission.FULL) -> Note(stringResource(R.string.not_allowed_here))
+                else -> people.forEach { RelayLine(it.name, permissionsText(it.permissions)) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CameraPage(camera: Linked, others: List<Pair<String, CameraInfo>>, onAskAgain: () -> Unit, onChooseZone: () -> Unit, onUnlink: () -> Unit) {
@@ -249,10 +294,7 @@ private fun CameraPage(camera: Linked, others: List<Pair<String, CameraInfo>>, o
     }
     Section(stringResource(R.string.mode_camera)) {
         if (status != null) {
-            if (status.can.allows(Permission.FULL)) {
-                NameSetting(status, set)
-                WebSetting(status, set)
-            }
+            if (status.can.allows(Permission.FULL)) NameSetting(status, set)
             val battery = if (status.charging) R.string.battery_charging else R.string.battery_not_charging
             Note(stringResource(R.string.battery) + ": " + stringResource(battery, status.battery))
             Note(stringResource(R.string.temperature) + ": " + "%.0f °C".format(status.temperature))
@@ -316,19 +358,14 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) = Text(
     maxLines = 1,
 )
 
+/** Watching, recording or paused, as a color. */
 @Composable
-private fun StatusPill(status: CameraStatus) {
+private fun StateDot(status: CameraStatus) {
+    val text = statusText(status)
     val color = when {
         status.recording != io.github.oluengo.mimamori.clips.Recording.NONE -> Color(0xFFDC2626)
         status.armed -> Color(0xFF16A34A)
         else -> Color(0xFF8A8A84)
     }
-    Row(
-        Modifier.background(Palette.card, CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
-        Arrangement.spacedBy(7.dp),
-        Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(statusText(status), color = Palette.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
+    Box(Modifier.size(12.dp).background(color, CircleShape).semantics { contentDescription = text })
 }

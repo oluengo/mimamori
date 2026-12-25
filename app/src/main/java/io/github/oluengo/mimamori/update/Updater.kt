@@ -9,6 +9,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import io.github.oluengo.mimamori.BuildConfig
@@ -46,40 +47,42 @@ data class UpdateState(
 /** Finds the newest version among the repository's releases, betas included, and installs it. */
 object Updater {
     private const val RELEASES = "https://api.github.com/repos/oluengo/mimamori/releases?per_page=10"
-    private const val HOUR = 60 * 60_000L
+    private const val DAY = 24 * 60 * 60_000L
+
+    /** For the device tests. */
+    @VisibleForTesting var address = RELEASES
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val client by lazy { OkHttpClient() }
     private val _state = MutableStateFlow(UpdateState())
     val state = _state.asStateFlow()
 
-    /** Asks GitHub, unless it did so less than [hours] ago or it is turned off. */
-    suspend fun check(context: Context, hours: Int) {
-        if (!Store(context).autoUpdate) return
-        look(context, hours)
+    /** Asks GitHub, once a day at most, and only if it is turned on. */
+    suspend fun check(context: Context) {
+        val store = Store(context)
+        if (!store.autoUpdate) return
+        if (System.currentTimeMillis() - store.updateCheckedAt !in 0 until DAY) look(store)
+        // Already found today, maybe before the app was closed.
+        else if (_state.value.available == null) store.updateFound?.takeIf { isNewer(it.version) }?.let { found -> _state.update { it.copy(available = found) } }
     }
 
     /** By hand, even if it is turned off. False if GitHub could not be asked. */
-    suspend fun checkNow(context: Context): Boolean = look(context, hours = null)
+    suspend fun checkNow(context: Context): Boolean = look(Store(context))
 
-    private suspend fun look(context: Context, hours: Int?): Boolean {
-        val store = Store(context)
+    private suspend fun look(store: Store): Boolean {
         // Test builds have another signature and could never be updated from the releases.
-        if (BuildConfig.DEBUG || _state.value.progress != null) return true
-        val now = System.currentTimeMillis()
-        if (hours != null) {
-            val wait = if (_state.value.available == null) hours * HOUR else HOUR
-            if (now - store.updateCheckedAt in 0 until wait) return true
-        }
+        if (BuildConfig.DEBUG && address == RELEASES || _state.value.progress != null) return true
         return try {
             val text = withContext(Dispatchers.IO) {
-                client.newCall(Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").build()).execute().use {
+                client.newCall(Request.Builder().url(address).header("Accept", "application/vnd.github+json").build()).execute().use {
                     if (!it.isSuccessful) throw IOException("GitHub answered ${it.code}")
                     it.body!!.string()
                 }
             }
-            store.updateCheckedAt = now
-            _state.update { it.copy(available = newest(text, BuildConfig.VERSION_NAME), failed = false) }
+            val found = newest(text, BuildConfig.VERSION_NAME)
+            store.updateCheckedAt = System.currentTimeMillis()
+            store.updateFound = found
+            _state.update { it.copy(available = found, failed = false) }
             true
         } catch (e: Exception) {
             Log.w("Mimamori", "Cannot look for updates", e)
@@ -87,9 +90,14 @@ object Updater {
         }
     }
 
-    fun turnedOff() {
-        _state.value = UpdateState()
+    fun turnedOff(store: Store) {
+        store.updateFound = null
+        if (_state.value.progress == null) _state.value = UpdateState()
     }
+
+    fun notes(version: String) = "https://github.com/oluengo/mimamori/releases/tag/v$version"
+
+    private fun isNewer(version: String) = compare(version, BuildConfig.VERSION_NAME) > 0
 
     /** Whether Android lets this app install its own updates. */
     fun canInstall(context: Context) = context.packageManager.canRequestPackageInstalls()

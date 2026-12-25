@@ -42,7 +42,7 @@ Each mode has its own Nostr key, created on the phone and encrypted with the And
 ## Sharing the camera
 
 1. In Tailscale's admin console, share the camera phone with the other person. They need Tailscale and an account of their own.
-2. On the camera, open Settings, "People" and send them the code. They paste it in Mimamori, in Viewer mode.
+2. On the camera, open Settings, "People and permissions" and send them the code. They paste it in Mimamori, in Viewer mode.
 3. Approve them on the camera, checking the four digits, and choose what they can do. New viewers can only see the live view unless you allow more.
 
 The camera checks each order it receives, whatever the viewer's app shows. Sharing a phone in Tailscale lets that person reach everything that listens on it, not only Mimamori: that includes Citrine, unless you limit it in Tailscale's access rules.
@@ -59,7 +59,7 @@ Android does not let an app start using the camera in the background. To have th
 
 ## Updates
 
-Mimamori looks for new versions, betas included, in this repository's releases: when it opens and, on the camera, once a day. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It can be turned off on each phone. Apart from this and your own relay, Mimamori only uses the internet if you enter with a Nostr account, turn on the web viewer or send a zap.
+If you turn it on, Mimamori looks for new versions, betas included, in this repository's releases: once a day at most, when it opens (the camera, also while it runs). "Look now", in Settings, "Updates", works in any case. It only installs a version with the same signature. Android asks for permission the first time; from Android 12 the camera can then update by itself, if it is also allowed to open after a restart. It is off in new installations, which ask once, and is chosen on each phone. Settings, "Privacy" lists everything the app connects to. Apart from this and your own relay, Mimamori only uses the internet if you enter with a Nostr account, turn on the web viewer or send a zap.
 
 ## Account, alerts and backup
 
@@ -70,7 +70,7 @@ All optional, in the viewer's settings. Enter with [Amber](https://github.com/gr
 
 ## Web viewer
 
-[oluengo.github.io/mimamori/live](https://oluengo.github.io/mimamori/live/) shows the cameras in a browser: live view, clips, keep watch, record, flash and capture. It reads the list of cameras from your Nostr backup, so enter with the same account (extension, Amber or bunker) and turn on "Web viewer" in each camera's settings.
+[oluengo.github.io/mimamori/live](https://oluengo.github.io/mimamori/live/) shows the cameras in a browser: live view, clips, keep watch, record, flash and capture. It reads the list of cameras from your Nostr backup, so enter with the same account (extension, Amber or bunker) and turn it on for each camera in Settings, "Web viewer".
 
 - A web page cannot reach a relay inside Tailscale, so the camera then also listens on public relays (`relay.damus.io`, `nos.lol`, `relay.primal.net`). Messages are encrypted; those relays can see that the two keys talk, when, and from which addresses.
 - Video, orders and clips go straight from the camera to the browser. The computer needs Tailscale, or to be on the camera's network.

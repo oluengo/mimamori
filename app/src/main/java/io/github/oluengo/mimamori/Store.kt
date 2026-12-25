@@ -11,6 +11,7 @@ import io.github.oluengo.mimamori.nostr.Account
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.ui.Accent
 import io.github.oluengo.mimamori.ui.Theme
+import io.github.oluengo.mimamori.update.Release
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.unhex
 import kotlinx.serialization.json.Json
@@ -95,8 +96,26 @@ class Store(context: Context) {
         set(value) = prefs.edit().putBoolean("web", value).apply()
 
     var autoUpdate: Boolean
-        get() = prefs.getBoolean("auto_update", true)
+        get() = prefs.getBoolean("auto_update", false)
         set(value) = prefs.edit().putBoolean("auto_update", value).apply()
+
+    /** The question about updates has been answered, or was not needed. */
+    var updateAsked: Boolean
+        get() = prefs.getBoolean("update_asked", false)
+        set(value) = prefs.edit().putBoolean("update_asked", value).apply()
+
+    /** Before 0.8.0 updates were on unless turned off: whoever had them keeps them, without being asked. */
+    fun settleUpdates() {
+        if (prefs.contains("auto_update_settled")) return
+        val isOld = prefs.contains("mode") || prefs.contains("key_CAMERA") || prefs.contains("key_VIEWER")
+        val on = prefs.getBoolean("auto_update", isOld)
+        prefs.edit().putBoolean("auto_update", on).putBoolean("update_asked", on).putBoolean("auto_update_settled", true).commit()
+    }
+
+    /** The version found last, to tell about it until it is installed. */
+    var updateFound: Release?
+        get() = prefs.getString("update_found", null)?.split(" ")?.takeIf { it.size == 2 }?.let { Release(it[0], it[1]) }
+        set(value) = prefs.edit().putString("update_found", value?.let { "${it.version} ${it.url}" }).apply()
 
     var updateCheckedAt: Long
         get() = prefs.getLong("update_checked_at", 0)

@@ -79,7 +79,7 @@ fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
         )
     }
     Screen {
-        Title(stringResource(R.string.pair_title))
+        Title(stringResource(R.string.people))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val request = state.request
             if (request != null) Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve) else Code(state.qr)
@@ -210,7 +210,7 @@ private val labels = listOf(
 )
 
 @Composable
-private fun permissionsText(permissions: Set<Permission>): String {
+fun permissionsText(permissions: Set<Permission>): String {
     if (Permission.FULL in permissions) return stringResource(R.string.can_everything)
     val given = labels.filter { it.first in permissions }.map { stringResource(it.second) }
     return if (given.isEmpty()) stringResource(R.string.can_only_see) else (listOf(stringResource(R.string.can_see)) + given).joinToString(" · ")

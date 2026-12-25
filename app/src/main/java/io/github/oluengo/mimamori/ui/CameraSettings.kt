@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -89,12 +90,18 @@ fun PictureSettings(status: CameraStatus, set: SetCamera) {
     }
 }
 
-/** Lets browsers reach the camera. */
+/** Lets browsers reach these cameras; null for those that are not there or do not allow it. */
 @Composable
-fun WebSetting(status: CameraStatus, set: SetCamera) {
-    val on = status.web ?: return
-    SwitchRow(stringResource(R.string.web_viewer), stringResource(R.string.web_viewer_note), on) { set("web", it) }
-    if (on) Note(WEB_ADDRESS, color = Palette.text)
+fun WebPage(cameras: List<Triple<String, CameraStatus?, SetCamera>>) {
+    val context = LocalContext.current
+    Section {
+        Note(stringResource(R.string.web_viewer_note))
+        cameras.forEach { (name, status, set) ->
+            val on = status?.takeIf { it.can.allows(Permission.FULL) }?.web
+            SwitchRow(name, if (status == null) stringResource(R.string.not_connected) else if (on == null) stringResource(R.string.not_allowed_here) else null, on == true, enabled = on != null) { set("web", it) }
+        }
+        LinkButton(WEB_ADDRESS, color = Palette.accent) { open(context, "https://$WEB_ADDRESS/") }
+    }
 }
 
 const val WEB_ADDRESS = "oluengo.github.io/mimamori/live"
