@@ -36,7 +36,7 @@ class OnionLive(
     @Volatile private var open = false
     @Volatile private var closed = false
     private val picture = OnionPicture(egl, onFrame) { order("key") }
-    private val socket = Tor.over(Relay.client).newWebSocket(
+    private val socket: WebSocket = Tor.over(Relay.client).newWebSocket(
         Request.Builder().url(url.trimEnd('/') + "/live").build(),
         object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) = receive(webSocket, text)
