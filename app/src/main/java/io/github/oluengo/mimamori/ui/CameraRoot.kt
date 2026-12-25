@@ -218,7 +218,8 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
             val onion by Onion.address.collectAsStateWithLifecycle()
             Health(onion != null, stringResource(if (onion != null) R.string.tor_up else R.string.tor_starting))
         }
-        hasTailscale?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
+        // Unless everybody comes through Tor.
+        hasTailscale?.takeIf { it || store.viewers.isEmpty() || store.viewers.any { viewer -> !viewer.tor } }?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
     }
     if (service.running) {
         MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.fillMaxWidth()) {

@@ -151,7 +151,7 @@ fun PrivacyPage(mode: Mode) {
     }
     Section(stringResource(R.string.connects_to)) {
         Destination("Tailscale", tailscale, stringResource(R.string.uses_tailscale))
-        Destination("Citrine", true, stringResource(R.string.uses_citrine))
+        Destination("Citrine", mode == Mode.CAMERA || store.cameras.any { !Tor.isOnion(it.relay) }, stringResource(R.string.uses_citrine))
         val tor = when (mode) {
             Mode.CAMERA -> store.viewers.any { it.tor }
             Mode.VIEWER -> store.cameras.any { Tor.isOnion(it.relay) }
