@@ -239,7 +239,7 @@
     <string name="uses_relays_viewer">Solo con tu cuenta de Nostr, para la copia cifrada.</string>
     <string name="uses_github">api.github.com, para ver si hay versión nueva: una vez al día si está activado, o al tocar «Buscar ahora».</string>
     <string name="uses_lightning">Solo al enviar un zap, para pedir la factura.</string>
-    <string name="privacy_videos">Los vídeos no pasan por ningún servidor: se quedan en el móvil de la cámara y van directos a sus visores.</string>
+    <string name="privacy_videos">Los vídeos no se guardan en ningún servidor: se quedan en el móvil de la cámara y van a sus visores, directos o, si se conectan así, cifrados por Tor.</string>
     <string name="privacy_tracking">Sin anuncios, estadísticas ni rastreadores.</string>
     <string name="camera_account_note">La cámara no necesita cuenta: tiene su propia clave. Esta es su npub.</string>
     <string name="camera_backup_note">El visor con control total guarda en su copia los ajustes y las personas de esta cámara.</string>
@@ -287,4 +287,14 @@
         <item quantity="many">¿Eliminar %1$d vídeos de la cámara? No se puede deshacer.</item>
         <item quantity="other">¿Eliminar %1$d vídeos de la cámara? No se puede deshacer.</item>
     </plurals>
+    <string name="how_connect">¿Cómo se conectará?</string>
+    <string name="with_tor_note">No tiene que instalar nada más. Llega solo a esta cámara. El vídeo va un poco más lento.</string>
+    <string name="with_tailscale_note">Más rápido. Necesita Tailscale en los dos móviles.</string>
+    <string name="share_tor_note">Envía el código a la otra persona y deja esta pantalla abierta hasta aprobarla.</string>
+    <string name="tor_starting">Arrancando Tor… Puede tardar un minuto.</string>
+    <string name="tor_up">Tor conectado</string>
+    <string name="connecting_tor">Conectando por Tor…\nPuede tardar unos segundos.</string>
+    <string name="live_slow_tor">La cámara no responde por Tor. Puede estar apagada o sin internet. Sigo probando.</string>
+    <string name="by_tor">Conexión por Tor</string>
+    <string name="uses_tor">Para llegar a la cámara sin Tailscale. Tor va dentro de la app y solo funciona mientras hace falta. Oculta dónde está cada móvil.</string>
 </resources>

@@ -82,10 +82,11 @@ fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
         Title(stringResource(R.string.people))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val request = state.request
-            if (request != null) Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve) else Code(state.qr)
-            if (state.relayDown) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
-            if (state.notAllowed) AllowInCitrine(model.npub)
-            state.refused?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
+            if (request != null) Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve) else Code(state.qr, state.tor, model::choose)
+            // Through Tor, Citrine is not needed.
+            if (state.relayDown && !state.tor) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
+            if (state.notAllowed && !state.tor) AllowInCitrine(model.npub)
+            state.refused?.takeIf { !state.tor }?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
 
             Text(stringResource(R.string.linked_viewers, state.viewers.size), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
@@ -122,12 +123,15 @@ private fun AllowInCitrine(npub: String) = Card {
 }
 
 @Composable
-private fun Code(qr: String?) = Card {
+private fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit) = Card {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.how_connect), Modifier.fillMaxWidth(), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Segments(listOf(false to "Tailscale", true to "Tor"), tor, onTor)
+        Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note), Modifier.fillMaxWidth())
         if (qr == null) {
-            Note(stringResource(R.string.no_tailscale), color = Palette.danger)
+            Note(stringResource(if (tor) R.string.tor_starting else R.string.no_tailscale), color = if (tor) Palette.text else Palette.danger)
         } else {
             Qr(qr)
             Note(stringResource(R.string.pair_scan_hint), align = TextAlign.Center)
@@ -141,7 +145,7 @@ private fun Code(qr: String?) = Card {
                     context.startActivity(Intent.createChooser(message, null))
                 }
             }
-            Note(stringResource(R.string.share_note), align = TextAlign.Center)
+            Note(stringResource(if (tor) R.string.share_tor_note else R.string.share_note), align = TextAlign.Center)
         }
     }
 }
@@ -197,7 +201,7 @@ private fun ViewerRow(viewer: Peer, onClick: () -> Unit) = Surface(
     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(viewer.name, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(permissionsText(viewer.permissions), color = Palette.muted, fontSize = 12.sp)
+            Text((if (viewer.tor) "Tor · " else "") + permissionsText(viewer.permissions), color = Palette.muted, fontSize = 12.sp)
         }
         Text(stringResource(R.string.change), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }

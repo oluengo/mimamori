@@ -239,7 +239,7 @@
     <string name="uses_relays_viewer">Només amb el teu compte de Nostr, per a la còpia xifrada.</string>
     <string name="uses_github">api.github.com, per veure si hi ha versió nova: un cop al dia si està activat, o en tocar «Buscar ara».</string>
     <string name="uses_lightning">Només en enviar un zap, per demanar la factura.</string>
-    <string name="privacy_videos">Els vídeos no passen per cap servidor: es queden al mòbil de la càmera i van directes als seus visors.</string>
+    <string name="privacy_videos">Els vídeos no es guarden en cap servidor: es queden al mòbil de la càmera i van als seus visors, directes o, si es connecten així, xifrats per Tor.</string>
     <string name="privacy_tracking">Sense anuncis, estadístiques ni rastrejadors.</string>
     <string name="camera_account_note">La càmera no necessita compte: té la seva pròpia clau. Aquesta és la seva npub.</string>
     <string name="camera_backup_note">El visor amb control total desa a la seva còpia els ajustos i les persones d’aquesta càmera.</string>
@@ -287,4 +287,14 @@
         <item quantity="many">Vols eliminar %1$d vídeos de la càmera? No es pot desfer.</item>
         <item quantity="other">Vols eliminar %1$d vídeos de la càmera? No es pot desfer.</item>
     </plurals>
+    <string name="how_connect">Com es connectarà?</string>
+    <string name="with_tor_note">No ha d’instal·lar res més. Només arriba a aquesta càmera. El vídeo va una mica més lent.</string>
+    <string name="with_tailscale_note">Més ràpid. Necessita Tailscale als dos mòbils.</string>
+    <string name="share_tor_note">Envia el codi a l’altra persona i deixa aquesta pantalla oberta fins que l’aprovis.</string>
+    <string name="tor_starting">Engegant Tor… Pot trigar un minut.</string>
+    <string name="tor_up">Tor connectat</string>
+    <string name="connecting_tor">Connectant per Tor…\nPot trigar uns segons.</string>
+    <string name="live_slow_tor">La càmera no respon per Tor. Pot estar apagada o sense internet. Continuo provant.</string>
+    <string name="by_tor">Connexió per Tor</string>
+    <string name="uses_tor">Per arribar a la càmera sense Tailscale. Tor va dins de l’app i només funciona mentre cal. Amaga on és cada mòbil.</string>
 </resources>

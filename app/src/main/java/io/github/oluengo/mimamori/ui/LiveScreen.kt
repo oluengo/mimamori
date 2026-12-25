@@ -102,7 +102,7 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: Strin
             }
             if (!live.live) Problem(live)
             if (!zone) {
-                Top(title, status, Modifier.align(Alignment.TopCenter))
+                Top(title, status, live.tor, Modifier.align(Alignment.TopCenter))
                 Controls(model, live, status, renderer, Modifier.align(Alignment.BottomCenter))
             }
         }
@@ -118,9 +118,9 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: Strin
 
 /** The name, and what the camera is doing. */
 @Composable
-private fun Top(title: String?, status: CameraStatus?, modifier: Modifier) {
+private fun Top(title: String?, status: CameraStatus?, tor: Boolean, modifier: Modifier) {
     val recording = status != null && status.recording != Recording.NONE
-    if (title == null && !recording && status?.nightNow != true) return
+    if (title == null && !recording && !tor && status?.nightNow != true) return
     Row(
         modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 30.dp),
@@ -131,6 +131,7 @@ private fun Top(title: String?, status: CameraStatus?, modifier: Modifier) {
         // Without the shield, this is what tells.
         if (title != null && status != null && !status.can.allows(Permission.WATCH)) StateDot(status)
         if (status?.nightNow == true) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Color.White)
+        if (tor) Icon(painterResource(R.drawable.ic_onion), stringResource(R.string.by_tor), Modifier.size(18.dp), tint = Color.White)
         if (status != null && recording) RecordingTime(status.recordingSince)
     }
 }
@@ -244,6 +245,7 @@ private fun Problem(state: LiveState) {
     val refused = state.refused
     val text = when {
         state.denied -> stringResource(R.string.live_denied)
+        state.tor -> stringResource(if (state.slow) R.string.live_slow_tor else R.string.connecting_tor)
         state.relayDown -> stringResource(R.string.viewer_relay_down)
         refused != null -> refusedText(refused)
         state.slow -> stringResource(if (state.answered) R.string.live_no_video else R.string.live_slow)

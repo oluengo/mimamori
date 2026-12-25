@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.oluengo.mimamori"
         minSdk = 26
         targetSdk = 35
-        versionCode = 900
-        versionName = "0.9.0"
+        versionCode = 1000
+        versionName = "0.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -64,6 +64,8 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("io.getstream:stream-webrtc-android:1.3.8")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Later versions ask for a newer Kotlin.
+    implementation("info.guardianproject:tor-android:0.4.8.19")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.16.0")

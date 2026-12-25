@@ -45,6 +45,7 @@ import io.github.oluengo.mimamori.Tailscale
 import io.github.oluengo.mimamori.nostr.Net
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.tor.Tor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -151,6 +152,11 @@ fun PrivacyPage(mode: Mode) {
     Section(stringResource(R.string.connects_to)) {
         Destination("Tailscale", tailscale, stringResource(R.string.uses_tailscale))
         Destination("Citrine", true, stringResource(R.string.uses_citrine))
+        val tor = when (mode) {
+            Mode.CAMERA -> store.viewers.any { it.tor }
+            Mode.VIEWER -> store.cameras.any { Tor.isOnion(it.relay) }
+        }
+        Destination("Tor", tor, stringResource(R.string.uses_tor))
         Destination(
             stringResource(R.string.public_relays), relays,
             stringResource(if (mode == Mode.CAMERA) R.string.uses_relays_camera else R.string.uses_relays_viewer),

@@ -10,6 +10,7 @@ import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.tor.Onion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,11 +24,13 @@ const val CITRINE_PORT = 4869
 /** How Citrine says that a key is missing from its lists. */
 fun isNotAllowed(reason: String) = "pubkey not allowed" in reason
 
-data class PairRequest(val pubkey: String, val nonce: String, val name: String, val code: String)
+data class PairRequest(val pubkey: String, val nonce: String, val name: String, val code: String, val tor: Boolean = false)
 
 data class CameraState(
-    /** Text of the QR; null while Tailscale is off. */
+    /** Text of the QR; null while Tailscale is off, or Tor is not ready. */
     val qr: String? = null,
+    /** The code is for somebody who will come through Tor. */
+    val tor: Boolean = false,
     val relayDown: Boolean = false,
     val refused: String? = null,
     /** The relay does not let this camera's messages through. */
@@ -71,16 +74,30 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
                 }
             },
             onEvent = ::receive,
-        ).also { it.open(store.web) }
+        ).also {
+            it.open(store.web)
+            it.setTor(_state.value.tor)
+        }
         ticker = viewModelScope.launch {
             while (true) {
-                val address = Tailscale.address()
-                _state.update { it.copy(qr = address?.let { ip -> Nip19.nprofile(publicKey, "ws://$ip:$CITRINE_PORT") }) }
+                showCode()
                 // The viewer repeats its request; if it stops, it has gone away.
                 if (System.currentTimeMillis() - lastSeen > 20_000) _state.update { it.copy(request = null) }
                 delay(2000)
             }
         }
+    }
+
+    private fun showCode() {
+        val address = if (_state.value.tor) Onion.address.value else Tailscale.address()?.let { "$it:$CITRINE_PORT" }
+        _state.update { it.copy(qr = address?.let { place -> Nip19.nprofile(publicKey, "ws://$place") }) }
+    }
+
+    /** How the next person will connect. */
+    fun choose(tor: Boolean) {
+        _state.update { it.copy(tor = tor, qr = null) }
+        relays?.setTor(tor)
+        showCode()
     }
 
     /**
@@ -107,7 +124,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun approve(permissions: Set<Permission>) {
         val request = _state.value.request ?: return
-        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name, permissions = permissions))
+        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name, permissions = permissions, tor = request.tor))
         reply(request.pubkey, request.nonce, Pairing.ACCEPT)
         _state.update { it.copy(request = null) }
     }
@@ -137,13 +154,20 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
             Pairing.CANCEL -> if (isCurrent) _state.update { it.copy(request = null) }
             Pairing.REQUEST -> when {
                 message.nonce in rejected -> reply(event.pubkey, message.nonce, Pairing.REJECT)
-                store.viewers.any { it.pubkey == event.pubkey } -> reply(event.pubkey, message.nonce, Pairing.ACCEPT)
+                store.viewers.any { it.pubkey == event.pubkey } -> {
+                    // It may have changed from one way to the other.
+                    val tor = relays?.cameByTor(event.pubkey) == true
+                    if (store.viewers.any { it.pubkey == event.pubkey && it.tor != tor }) {
+                        saveViewers(store.viewers.map { if (it.pubkey == event.pubkey) it.copy(tor = tor) else it })
+                    }
+                    reply(event.pubkey, message.nonce, Pairing.ACCEPT)
+                }
                 isCurrent -> lastSeen = System.currentTimeMillis()
                 // One at a time: any other viewer keeps asking and gets its turn.
                 current == null -> {
                     lastSeen = System.currentTimeMillis()
                     val code = Pairing.code(publicKey, event.pubkey.unhex(), message.nonce)
-                    _state.update { it.copy(request = PairRequest(event.pubkey, message.nonce, message.name, code)) }
+                    _state.update { it.copy(request = PairRequest(event.pubkey, message.nonce, message.name, code, relays?.cameByTor(event.pubkey) == true)) }
                 }
             }
         }

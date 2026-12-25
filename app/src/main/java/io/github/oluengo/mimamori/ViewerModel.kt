@@ -11,6 +11,7 @@ import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.tor.Tor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,7 @@ enum class ScanError { BAD_CODE, NO_RELAY, REJECTED }
 
 sealed interface ViewerState {
     data class Scan(val error: ScanError? = null) : ViewerState
-    data class Waiting(val code: String, val relayDown: Boolean = false, val refused: String? = null) : ViewerState
+    data class Waiting(val code: String, val relayDown: Boolean = false, val refused: String? = null, val tor: Boolean = false) : ViewerState
     data class Linked(val cameras: List<Peer>) : ViewerState
 }
 
@@ -55,7 +56,7 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
         }
         val next = Attempt(profile.publicKey, url, randomBytes(16).hex())
         attempt = next
-        _state.value = ViewerState.Waiting(Pairing.code(next.camera, publicKey, next.nonce))
+        _state.value = ViewerState.Waiting(Pairing.code(next.camera, publicKey, next.nonce), tor = Tor.isOnion(url))
         relay = Relay(
             url = url,
             privateKey = privateKey,

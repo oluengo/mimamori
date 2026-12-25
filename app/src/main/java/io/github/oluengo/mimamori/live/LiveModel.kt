@@ -16,6 +16,8 @@ import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.tor.OnionLive
+import io.github.oluengo.mimamori.tor.Tor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,8 @@ data class LiveState(
     /** 720 for 720p. */
     val lines: Int = 0,
     val delayMs: Int? = null,
+    /** Through Tor: slower to begin, and there is no relay in between. */
+    val tor: Boolean = false,
 )
 
 /** Viewer side of the live view. It reconnects by itself while the screen is open. */
@@ -59,6 +63,8 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private var relay: Relay? = null
     private var ticker: Job? = null
     private var connection: PeerConnection? = null
+    private var onion: OnionLive? = null
+    private var tor = false
     private var nonce = ""
     private var answer: String? = null
     private var answered = false
@@ -78,14 +84,15 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
 
     fun start(to: Peer) {
-        if (relay != null) return
+        if (ticker != null) return
         camera = to
+        tor = Tor.isOnion(to.relay)
         remote.use(to.pubkey)
         openedAt = now()
         answered = false
-        _state.value = LiveState()
+        _state.value = LiveState(tor = tor)
         newAttempt()
-        relay = Relay(
+        if (tor) Tor.use(this) else relay = Relay(
             url = to.relay,
             privateKey = privateKey,
             filter = Pairing.filter(publicKey),
@@ -113,9 +120,11 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stop() {
-        if (relay == null) return
+        if (ticker == null) return
         send(Pairing.LIVE_STOP)
         ticker?.cancel()
+        ticker = null
+        if (tor) Tor.leave(this)
         relay?.close()
         relay = null
         hangUp()
@@ -125,18 +134,19 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private fun tick() {
         val now = now()
         if (_state.value.denied) return
-        val talking = remote.heardAt != 0L && now - remote.heardAt < FRAME_TIMEOUT
-        val seeing = frameAt != 0L && now - frameAt < FRAME_TIMEOUT
+        val timeout = if (tor) TOR_FRAME_TIMEOUT else FRAME_TIMEOUT
+        val talking = remote.heardAt != 0L && now - remote.heardAt < timeout
+        val seeing = frameAt != 0L && now - frameAt < timeout
         // Off screen there is no video, and just after coming back it is on its way.
-        val live = if (visible) seeing || (talking && wasLive && now - shownAt < 5000) else talking
+        val live = if (visible) seeing || (talking && wasLive && now - shownAt < timeout) else talking
         if (live) wasLive = true
         if (live) openedAt = now
         if (connection != null) answered = true
-        _state.update { it.copy(live = live, lines = frameLines, slow = now - openedAt > 12_000, answered = answered) }
+        _state.update { it.copy(live = live, lines = frameLines, slow = now - openedAt > if (tor) 60_000 else 12_000, answered = answered) }
         when {
             live -> measureDelay()
             // The picture stopped, or this attempt went nowhere: begin again.
-            wasLive || now - attemptAt > ATTEMPT_TIMEOUT -> {
+            wasLive || now - attemptAt > if (tor) TOR_ATTEMPT_TIMEOUT else ATTEMPT_TIMEOUT -> {
                 send(Pairing.LIVE_STOP)
                 newAttempt()
                 ask()
@@ -155,6 +165,8 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
         remote.detach()
         connection?.dispose()
         connection = null
+        onion?.close()
+        onion = null
         answer = null
         frameAt = 0
         wasLive = false
@@ -162,7 +174,36 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
 
     private fun ask() {
         askedAt = now()
-        send(Pairing.LIVE_START)
+        if (tor) knock() else send(Pairing.LIVE_START)
+    }
+
+    /** Tries the camera's door in Tor, if it is not already trying. */
+    private fun knock() {
+        val to = camera ?: return
+        if (onion != null || !Tor.ready.value) return
+        lateinit var next: OnionLive
+        fun ifCurrent(action: () -> Unit) {
+            if (onion === next) action()
+        }
+        next = OnionLive(
+            to.relay, privateKey, egl.eglBaseContext,
+            onReady = {
+                ifCurrent {
+                    answered = true
+                    remote.attach(next)
+                }
+            },
+            onDenied = {
+                ifCurrent {
+                    hangUp()
+                    _state.value = LiveState(denied = true, tor = true)
+                }
+            },
+            // The next attempt comes with the clock.
+            onClosed = { ifCurrent(::hangUp) },
+            onFrame = ::draw,
+        )
+        onion = next
     }
 
     private fun send(type: String, data: String = "") {
@@ -253,5 +294,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val FRAME_TIMEOUT = 6000L
         const val ATTEMPT_TIMEOUT = 20_000L
+        const val TOR_FRAME_TIMEOUT = 12_000L
+        const val TOR_ATTEMPT_TIMEOUT = 75_000L
     }
 }

@@ -39,6 +39,7 @@ class SettingsOnDeviceTest {
         store.cameras = listOf(Peer("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798", "Salon", "ws://127.0.0.1:4869"))
         store.cameraOn = false
         store.updateAsked = true
+        store.ownOpen = false
         store.autoUpdate = false
         Updater.turnedOff(store)
     }
@@ -120,7 +121,13 @@ class SettingsOnDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             see(text(R.string.tab_settings))
             tap(text(R.string.tab_settings))
+            // Folded, and it says what there is inside.
+            val header = (listOf(R.string.app_name) + titles.take(5)).joinToString(" · ") { text(it) }
+            see(header)
+            assertFalse(isThere(text(R.string.recordings)))
+            tap(header)
             see(text(R.string.recordings))
+            assertTrue(store.ownOpen)
             assertEquals(titles.map { text(it) }, order(titles))
         }
     }
@@ -131,7 +138,13 @@ class SettingsOnDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             see(text(R.string.tab_settings))
             tap(text(R.string.tab_settings))
+            // Folded, and it says what there is inside.
+            val header = (listOf(R.string.app_name) + titles.take(4)).joinToString(" · ") { text(it) }
+            see(header)
+            assertFalse(isThere(text(R.string.cameras)))
+            tap(header)
             see(text(R.string.cameras))
+            assertTrue(store.ownOpen)
             assertEquals(titles.map { text(it) }, order(titles))
             for (title in listOf(R.string.privacy, R.string.general, R.string.nostr, R.string.updates)) {
                 tap(text(title))

@@ -40,6 +40,8 @@ data class Peer(
     val alerts: String = "",
     /** Only used by the camera: the viewer's phone listens and shows notifications. */
     val notify: Boolean = false,
+    /** Only used by the camera: this viewer comes through Tor. */
+    val tor: Boolean = false,
 )
 
 /** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
@@ -102,6 +104,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notify", false)
         set(value) = prefs.edit().putBoolean("notify", value).apply()
 
+    /** Whether the block of Mimamori's own settings was left open. */
+    var ownOpen: Boolean
+        get() = prefs.getBoolean("own_open", false)
+        set(value) = prefs.edit().putBoolean("own_open", value).apply()
+
     var autoUpdate: Boolean
         get() = prefs.getBoolean("auto_update", false)
         set(value) = prefs.edit().putBoolean("auto_update", value).apply()
@@ -161,6 +168,11 @@ class Store(context: Context) {
         get() = secret("vault")?.split(":")?.let { (salt, rounds, key) -> Vault.Key(salt.unhex(), rounds.toInt(), key.unhex()) }
         set(value) = saveSecret("vault", value?.let { "${it.salt.hex()}:${it.rounds}:${it.key.hex()}" })
 
+    /** The camera's address in Tor, without ".onion", and its key. */
+    var onion: Pair<String, String>?
+        get() = secret("onion")?.split(" ")?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        set(value) = saveSecret("onion", value?.let { "${it.first} ${it.second}" })
+
     /** Date of the last copy this phone saved or took, in seconds. */
     var backupAt: Long
         get() = prefs.getLong("backup_at", 0)
@@ -200,7 +212,7 @@ class Store(context: Context) {
             fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
             // Viewers linked before permissions existed could do everything.
             val permissions = if ("can" in peer) Permission.parse(text("can")) else setOf(Permission.FULL)
-            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"), text("notify") == "true")
+            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"), text("notify") == "true", text("tor") == "true")
         }
     }.getOrDefault(emptyList())
 
@@ -215,6 +227,7 @@ class Store(context: Context) {
                         "can" to JsonPrimitive(Permission.text(it.permissions)),
                         "alerts" to JsonPrimitive(it.alerts),
                         "notify" to JsonPrimitive(it.notify),
+                        "tor" to JsonPrimitive(it.tor),
                     ),
                 )
             },

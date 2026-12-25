@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+Update both phones.
+
+- Tor, as another way to reach the camera: whoever connects this way needs nothing but Mimamori. Choose it on the camera when adding somebody: Settings, "People and permissions", "How will they connect?". Its address leads only to this camera, and Citrine is not needed for it. Live view, clips and notifications work the same; the video takes a little longer and adapts its quality to the connection.
+- Tailscale is still there, and is still the fastest. Nothing changes for who is already linked.
+- Settings: Mimamori's own block is folded into one line that says what it has. It remembers whether you left it open.
+- The app grows by some 17 MB, because Tor is inside.
+
 ## 0.9.0
 
 Update both phones.

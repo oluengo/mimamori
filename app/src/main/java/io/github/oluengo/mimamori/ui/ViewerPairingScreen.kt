@@ -104,7 +104,11 @@ private fun ColumnScope.Waiting(state: ViewerState.Waiting, onCancel: () -> Unit
         Text(state.code, color = Palette.text, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 10.sp)
         Title(stringResource(R.string.wait_title), 18, TextAlign.Center)
         Note(stringResource(R.string.wait_text), align = TextAlign.Center)
-        if (state.relayDown) Note(stringResource(R.string.viewer_relay_down), color = Palette.danger, align = TextAlign.Center)
+        when {
+            !state.relayDown -> Unit
+            state.tor -> Note(stringResource(R.string.connecting_tor), color = Palette.text, align = TextAlign.Center)
+            else -> Note(stringResource(R.string.viewer_relay_down), color = Palette.danger, align = TextAlign.Center)
+        }
         state.refused?.let { Note(refusedText(it), color = Palette.danger, align = TextAlign.Center) }
     }
     PlainButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onCancel)

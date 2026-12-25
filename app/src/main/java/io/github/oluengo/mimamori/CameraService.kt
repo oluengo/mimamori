@@ -24,6 +24,7 @@ import io.github.oluengo.mimamori.nostr.CameraRelays
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.unhex
+import io.github.oluengo.mimamori.tor.Onion
 import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.update.Updater
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +124,7 @@ class CameraService : Service() {
             onResult = { _, _, _ -> },
             onEvent = ::receive,
         ).also { it.open(store.web) }
+        showControl()
         scope.launch {
             while (true) {
                 delay(60_000)
@@ -158,7 +160,18 @@ class CameraService : Service() {
     }
 
     private fun showControl() {
-        relays?.setWeb(store.web)
+        relays?.let {
+            it.setWeb(store.web)
+            it.setTor(store.viewers.any(Peer::tor))
+            Onion.server?.onLive = { viewer, connection ->
+                if (store.viewers.any { it.pubkey == viewer }) {
+                    streamer?.start(viewer, connection) ?: connection.close()
+                } else {
+                    connection.say("DENIED")
+                    connection.close()
+                }
+            }
+        }
         val control = control ?: return
         _state.update {
             it.copy(

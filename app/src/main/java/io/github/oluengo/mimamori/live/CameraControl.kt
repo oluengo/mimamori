@@ -145,6 +145,7 @@ class CameraControl(
 
     /** The viewers, or what they may do, have changed. */
     fun permissionsChanged() {
+        onChange()
         transfers.keys.filter { !permissions(it).allows(Permission.CLIPS) }.forEach { transfers.remove(it)?.cancel() }
         broadcast()
         channels.keys.forEach {

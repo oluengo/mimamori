@@ -26,16 +26,29 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.Store
 
 /** A line of the settings index. */
 class Entry(@DrawableRes val icon: Int, val title: String, val summary: String? = null, val onClick: () -> Unit)
@@ -43,9 +56,40 @@ class Entry(@DrawableRes val icon: Int, val title: String, val summary: String? 
 /** The settings, as an index in blocks; each entry opens its own page. */
 @Composable
 fun SettingsIndex(own: List<Entry>, common: List<Entry>) {
-    // What is Mimamori's own stands out; the rest is the same in all the apps.
-    EntryList(own, stands = true)
+    // What is Mimamori's own stands out, folded until it is opened; the rest is the same in all the apps.
+    val context = LocalContext.current
+    val store = remember { Store(context.applicationContext) }
+    var open by remember { mutableStateOf(store.ownOpen) }
+    OwnHeader(own, open) {
+        open = !open
+        store.ownOpen = open
+    }
+    if (open) EntryList(own, stands = true)
     EntryList(common)
+}
+
+/** One line with what there is inside. */
+@Composable
+private fun OwnHeader(own: List<Entry>, open: Boolean, onClick: () -> Unit) = Surface(
+    Modifier.fillMaxWidth(), RoundedCornerShape(16.dp), Palette.soft, border = BorderStroke(1.dp, Palette.accent.copy(alpha = .35f)),
+) {
+    val name = stringResource(R.string.app_name)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).semantics {
+            if (open) collapse { onClick(); true } else expand { onClick(); true }
+        }.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp).rotate(if (open) 90f else 0f), tint = Palette.accent)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) { append(name) }
+                own.forEach { append(" · " + it.title) }
+            },
+            Modifier.weight(1f), color = Palette.muted, fontSize = 13.sp, lineHeight = 19.sp,
+        )
+    }
 }
 
 @Composable

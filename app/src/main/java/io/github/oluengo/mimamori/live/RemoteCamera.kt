@@ -12,6 +12,7 @@ import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.Clip
 import io.github.oluengo.mimamori.clips.Recording
+import io.github.oluengo.mimamori.tor.OnionLive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -166,17 +167,20 @@ class RemoteCamera(app: Application) {
 
     fun attach(channel: org.webrtc.DataChannel) {
         this.channel?.close()
-        this.channel = ControlChannel(
-            channel,
-            onOpen = {
-                WebRtc.onMain {
-                    _state.update { it.copy(connected = true) }
-                    if (!video) video(false)
-                }
-            },
-            onText = { WebRtc.onMain { receive(it) } },
-            onBytes = ::receivePiece,
-        )
+        this.channel = DataControl(channel, onOpen = { WebRtc.onMain(::opened) }, onText = { WebRtc.onMain { receive(it) } }, onBytes = ::receivePiece)
+    }
+
+    /** Through Tor; the camera has already let this phone in. */
+    fun attach(live: OnionLive) {
+        channel = live
+        live.onText = { WebRtc.onMain { if (channel === live) receive(it) } }
+        live.onBytes = ::receivePiece
+        opened()
+    }
+
+    private fun opened() {
+        _state.update { it.copy(connected = true) }
+        if (!video) video(false)
     }
 
     fun detach() {

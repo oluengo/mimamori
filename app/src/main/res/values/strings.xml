@@ -240,7 +240,7 @@
     <string name="uses_relays_viewer">Only with your Nostr account, for the encrypted copy.</string>
     <string name="uses_github">api.github.com, to look for new versions: once a day if it is on, or when you tap “Look now”.</string>
     <string name="uses_lightning">Only when you send a zap, to get the invoice.</string>
-    <string name="privacy_videos">Videos do not go through any server: they stay on the camera’s phone and go straight to its viewers.</string>
+    <string name="privacy_videos">Videos are not stored on any server: they stay on the camera phone and go to its viewers, straight or, if they connect that way, encrypted through Tor.</string>
     <string name="privacy_tracking">No ads, statistics or trackers.</string>
     <string name="camera_account_note">The camera needs no account: it has its own key. This is its npub.</string>
     <string name="camera_backup_note">The viewer with full control saves this camera’s settings and people in its copy.</string>
@@ -286,4 +286,14 @@
         <item quantity="one">Delete this video from the camera? It cannot be undone.</item>
         <item quantity="other">Delete %1$d videos from the camera? It cannot be undone.</item>
     </plurals>
+    <string name="how_connect">How will they connect?</string>
+    <string name="with_tor_note">Nothing else to install. It only leads to this camera. The video goes a little slower.</string>
+    <string name="with_tailscale_note">Faster. It needs Tailscale on both phones.</string>
+    <string name="share_tor_note">Send the code to the other person and leave this screen open until you approve them.</string>
+    <string name="tor_starting">Starting Tor… It may take a minute.</string>
+    <string name="tor_up">Tor connected</string>
+    <string name="connecting_tor">Connecting through Tor…\nIt may take a few seconds.</string>
+    <string name="live_slow_tor">The camera does not answer through Tor. It may be off or without internet. Still trying.</string>
+    <string name="by_tor">Connected through Tor</string>
+    <string name="uses_tor">To reach the camera without Tailscale. Tor is inside the app and only runs while it is needed. It hides where each phone is.</string>
 </resources>

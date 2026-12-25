@@ -67,6 +67,7 @@ import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.tor.Onion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -130,7 +131,7 @@ fun CameraRoot(onChangeMode: () -> Unit) {
             BackHandler(onBack = back)
             CameraPairingScreen(onBack = back)
         }
-        Page.HOME -> CameraHome(service, store.cameraName, onSettings = { page = Page.INDEX }, onToggle = ::toggle)
+        Page.HOME -> CameraHome(service, store, onSettings = { page = Page.INDEX }, onToggle = ::toggle)
         else -> CameraSettingsPages(
             page, service, store,
             onOpen = {
@@ -167,7 +168,7 @@ private fun rememberPhone(): PhoneState {
 }
 
 @Composable
-private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Unit, onToggle: () -> Unit) = Screen {
+private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Unit, onToggle: () -> Unit) = Screen {
     val phone = rememberPhone()
     val hasTailscale by produceState<Boolean?>(null) {
         while (true) {
@@ -176,7 +177,7 @@ private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Un
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Title(name, 24) }
+        Box(Modifier.weight(1f)) { Title(store.cameraName, 24) }
         IconButton(onSettings) { Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.tab_settings), tint = Palette.text) }
     }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
@@ -212,6 +213,11 @@ private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Un
             Fact(stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
         }
         if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
+        // Only if somebody comes that way.
+        if (service.running && remember(service) { store.viewers.any { it.tor } }) {
+            val onion by Onion.address.collectAsStateWithLifecycle()
+            Health(onion != null, stringResource(if (onion != null) R.string.tor_up else R.string.tor_starting))
+        }
         hasTailscale?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
     }
     if (service.running) {

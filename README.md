@@ -25,7 +25,7 @@ Beta, in development.
 ## Requirements
 
 - Android 8.0 or later on both phones
-- Both phones on the same Tailscale network
+- Both phones on the same Tailscale network, or nothing at all if you use Tor (see [Tor](#tor))
 - Citrine running on the camera phone, on its default port (4869), and reachable from the Tailscale network
 
 ## Install
@@ -51,6 +51,17 @@ The camera checks each order it receives, whatever the viewer's app shows. Shari
 ## Live view
 
 Video goes straight from one phone to the other (WebRTC, always encrypted), over Tailscale or your local network. The relay only carries the encrypted messages that set up the call, and only approved viewers get an answer. The camera is closed while nobody is watching, unless it keeps watch.
+
+## Tor
+
+When adding somebody, the camera asks how they will connect:
+
+- **Tailscale:** faster, straight from phone to phone.
+- **Tor:** nothing else to install or share, and it needs neither Tailscale nor Citrine. Tor is inside the app ([tor-android](https://github.com/guardianproject/tor-android)) and only runs while somebody needs it.
+
+With Tor, the camera has an address of its own (`….onion`) that leads to Mimamori and to nothing else on that phone. Whoever connects has to sign a challenge with their key; the camera then only answers those it has approved. WebRTC cannot go through Tor, so the video is H.264 over that same connection, up to 720p. The camera looks at how long each picture takes to arrive and lowers the quality before it falls behind. Neither phone learns where the other one is.
+
+Somebody already linked can change from one to the other by scanning the new code.
 
 ## Notifications
 

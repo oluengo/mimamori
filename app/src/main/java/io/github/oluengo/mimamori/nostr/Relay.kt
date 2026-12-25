@@ -2,6 +2,7 @@ package io.github.oluengo.mimamori.nostr
 
 import android.os.Handler
 import android.os.Looper
+import io.github.oluengo.mimamori.tor.Tor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -39,6 +40,7 @@ class Relay(
     private var failures = 0
     private val reopen = Runnable(::open)
     private var resting = false
+    private val onion = Tor.isOnion(url)
 
     fun open() {
         if (closed) return
@@ -48,7 +50,16 @@ class Relay(
             onConnected(false)
             return
         }
-        socket = client.newWebSocket(request, listener)
+        if (onion) {
+            Tor.use(this)
+            if (!Tor.ready.value) {
+                onConnected(false)
+                resting = true
+                main.postDelayed(reopen, 1000)
+                return
+            }
+        }
+        socket = (if (onion) Tor.over(client) else client).newWebSocket(request, listener)
     }
 
     fun publish(event: Event) {
@@ -77,6 +88,7 @@ class Relay(
         closed = true
         main.removeCallbacksAndMessages(null)
         socket?.close(1000, null)
+        if (onion) Tor.leave(this)
         socket = null
     }
 

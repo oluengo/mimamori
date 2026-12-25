@@ -4,6 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import io.github.oluengo.mimamori.Pairing
 import io.github.oluengo.mimamori.clips.Recorder
+import io.github.oluengo.mimamori.nostr.hex
+import io.github.oluengo.mimamori.nostr.randomBytes
+import io.github.oluengo.mimamori.tor.OnionControl
+import io.github.oluengo.mimamori.tor.OnionServer
+import io.github.oluengo.mimamori.tor.OnionVideo
 import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
 import org.webrtc.EglBase
@@ -14,6 +19,7 @@ import org.webrtc.RtpTransceiver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoFrame
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Sends the camera to each approved viewer. The camera is open while somebody watches or it keeps watch.
@@ -39,6 +45,9 @@ class CameraStreamer(
         var connection: PeerConnection? = null
         var sender: RtpSender? = null
         var offer: String? = null
+
+        /** Instead of a connection, for who comes through Tor. */
+        var video: OnionVideo? = null
         var answered = false
         var connected = false
         var since = SystemClock.elapsedRealtime()
@@ -50,6 +59,7 @@ class CameraStreamer(
     private val track = factory.createVideoTrack("camera", source)
     private val sessions = mutableMapOf<String, Session>()
     private val ended = ArrayDeque<String>()
+    private val onionVideos = CopyOnWriteArrayList<OnionVideo>()
     private var camera: PhoneCamera? = null
     private var torch = false
     private var night = Night.AUTO
@@ -73,6 +83,10 @@ class CameraStreamer(
 
     /** Without video the connection stays, for the controls. */
     fun video(viewer: String, on: Boolean) {
+        sessions[viewer]?.video?.let {
+            if (on && !it.active) it.key()
+            it.active = on
+        }
         val sender = sessions[viewer]?.sender ?: return
         sender.parameters = sender.parameters.apply { encodings.forEach { it.active = on } }
     }
@@ -108,13 +122,39 @@ class CameraStreamer(
             fun ifCurrent(action: () -> Unit) = WebRtc.onMain { if (session.isCurrent()) action() }
             onControl(
                 viewer,
-                ControlChannel(channel, { ifCurrent { onControlOpen(viewer) } }, { ifCurrent { onOrder(viewer, it) } }, {}),
+                DataControl(channel, { ifCurrent { onControlOpen(viewer) } }, { ifCurrent { onOrder(viewer, it) } }, {}),
             )
         }
         connection.createOffer(
             SdpResult(onCreated = { if (session.isCurrent()) connection.setLocalDescription(SdpResult(), it) }),
             org.webrtc.MediaConstraints(),
         )
+        report()
+    }
+
+    /** An approved viewer that came through Tor, with its connection already open. */
+    fun start(viewer: String, connection: OnionServer.Connection) {
+        sessions[viewer]?.let(::end)
+        if (sessions.size >= MAX_VIEWERS) return connection.close()
+        val session = Session(viewer, randomBytes(16).hex())
+        val video = OnionVideo(egl.eglBaseContext) { connection.send(it, first = true) }
+        session.video = video
+        session.connected = true
+        sessions[viewer] = session
+        limit(session)
+        onionVideos += video
+        if (camera == null) openCamera()
+        connection.onText = { text ->
+            when {
+                text.startsWith(ACKNOWLEDGED) -> text.substring(ACKNOWLEDGED.length).trimEnd('}').toIntOrNull()?.let(video::arrived)
+                text == KEY -> video.key()
+                else -> WebRtc.onMain { if (session.isCurrent()) onOrder(viewer, text) }
+            }
+        }
+        connection.onClosed = { if (session.isCurrent()) end(session) }
+        onControl(viewer, OnionControl(connection))
+        connection.say("READY")
+        onControlOpen(viewer)
         report()
     }
 
@@ -161,6 +201,10 @@ class CameraStreamer(
         sessions.remove(session.viewer)
         ended += session.nonce
         if (ended.size > 50) ended.removeFirst()
+        session.video?.let {
+            onionVideos -= it
+            it.release()
+        }
         onLeft(session.viewer)
         session.connection?.dispose()
         session.connection = null
@@ -173,6 +217,7 @@ class CameraStreamer(
     private fun width() = if (lines == 480) 640 else lines * 16 / 9
 
     private fun limit(session: Session) {
+        session.video?.lines = lines
         val sender = session.sender ?: return
         sender.parameters = sender.parameters.apply {
             encodings.forEach { it.maxBitrateBps = Recorder.bitrate(lines) }
@@ -235,6 +280,7 @@ class CameraStreamer(
     private fun closeCamera() {
         camera?.stop()
         if (camera != null) {
+            onionVideos.forEach { it.flush() }
             onClosing()
             onNight(false)
         }
@@ -256,6 +302,7 @@ class CameraStreamer(
         override fun onFrameCaptured(frame: VideoFrame) {
             // Recordings do not depend on how well the video reaches the viewers.
             onFrame(frame)
+            onionVideos.forEach { it.onFrame(frame) }
             video.onFrameCaptured(frame)
         }
     }
@@ -264,5 +311,7 @@ class CameraStreamer(
         const val FPS = 15
         const val MAX_VIEWERS = 4
         const val TIMEOUT = 20_000L
+        const val ACKNOWLEDGED = """{"t":"ack","n":"""
+        const val KEY = """{"t":"key"}"""
     }
 }
