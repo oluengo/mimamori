@@ -6,6 +6,8 @@ import android.text.format.DateUtils
 import android.util.Base64
 import android.util.Log
 import io.github.oluengo.mimamori.CITRINE_PORT
+import io.github.oluengo.mimamori.CameraState
+import io.github.oluengo.mimamori.Linking
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
@@ -16,6 +18,9 @@ import io.github.oluengo.mimamori.Tailscale
 import io.github.oluengo.mimamori.account.Alerts
 import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.allows
+import io.github.oluengo.mimamori.changedBy
+import io.github.oluengo.mimamori.isMaster
+import io.github.oluengo.mimamori.removedBy
 import io.github.oluengo.mimamori.clips.Box
 import io.github.oluengo.mimamori.clips.ClipStore
 import io.github.oluengo.mimamori.clips.Recorder
@@ -67,6 +72,10 @@ class CameraControl(
     private val alerts = Alerts(store.privateKey(Mode.CAMERA))
     private var alertedAt = 0L
     private var testedAt = 0L
+
+    /** Adding somebody from the master's phone, while it lasts. */
+    private var linking: Linking? = null
+    private var linkingJob: Job? = null
 
     var recording = Recording.NONE
         private set
@@ -121,6 +130,7 @@ class CameraControl(
 
     /** The camera could not open or was closed by the phone. */
     fun release() {
+        stopLinking()
         channels.keys.toList().forEach(::detach)
         recorder.release()
     }
@@ -134,6 +144,8 @@ class CameraControl(
         channels[viewer]?.send(status(viewer).toString())
         sendClipList(viewer)
         sendPeople(viewer)
+        // It may have left to send the code to somebody.
+        if (store.viewers.isMaster(viewer)) linking?.state?.value?.let { sendLinking(it) }
     }
 
     fun detach(viewer: String) {
@@ -149,6 +161,7 @@ class CameraControl(
     /** The viewers, or what they may do, have changed. */
     fun permissionsChanged() {
         onChange()
+        if (store.viewers.none { it.master }) stopLinking()
         transfers.keys.filter { !permissions(it).allows(Permission.CLIPS) }.forEach { transfers.remove(it)?.cancel() }
         broadcast()
         channels.keys.forEach {
@@ -170,7 +183,22 @@ class CameraControl(
             else -> Permission.FULL
         }
         if (needed != null && !can.allows(needed)) return
+        // Full control is not enough for these.
+        if (type in OF_MASTER && !store.viewers.isMaster(viewer)) return
         when (type) {
+            "link" -> if ((order["on"] as? JsonPrimitive)?.booleanOrNull == true) startLinking((order["tor"] as? JsonPrimitive)?.booleanOrNull) else stopLinking()
+            "link_answer" -> linking?.let {
+                // For the request that was on screen there, and not for another one that came later.
+                val request = it.state.value.request
+                if (request != null && request.pubkey == text("pubkey") && request.nonce == text("nonce")) {
+                    if ((order["ok"] as? JsonPrimitive)?.booleanOrNull == true) it.approve(Permission.parse(text("can"))) else it.reject()
+                }
+            }
+            "person" -> People.parse(JsonArray(listOf(order))).singleOrNull()?.let { person ->
+                val name = person.name.trim().ifEmpty { return@let }
+                saveViewers(store.viewers.changedBy(viewer, person.copy(name = name)))
+            }
+            "person_del" -> saveViewers(store.viewers.removedBy(viewer, text("pubkey")))
             "set" -> set(order, can)
             "torch" -> setTorch((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "rec" -> setByHand((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
@@ -183,8 +211,12 @@ class CameraControl(
             "alert_test" -> testAlert(viewer)
             "people" -> {
                 val known = store.viewers.map { it.pubkey }.toSet()
-                proposed = People.parse(order["list"]).filter { it.pubkey !in known }.distinctBy { it.pubkey }
-                onChange()
+                // Another camera's master is not this one's.
+                val people = People.parse(order["list"]).filter { it.pubkey !in known }.distinctBy { it.pubkey }.map { it.copy(master = false, move = 0) }
+                if (store.viewers.isMaster(viewer)) saveViewers(store.viewers + people) else {
+                    proposed = people
+                    onChange()
+                }
             }
             "video" -> onVideo(viewer, (order["on"] as? JsonPrimitive)?.booleanOrNull != false)
             "stop" -> transfers.remove(viewer)?.cancel()
@@ -194,6 +226,52 @@ class CameraControl(
                 clipsChanged()
             }
         }
+    }
+
+    private fun saveViewers(viewers: List<Peer>) {
+        if (viewers == store.viewers) return
+        store.viewers = viewers
+        permissionsChanged()
+    }
+
+    /** Opens the door for somebody new, for a while. The master sees here what this phone would show. */
+    private fun startLinking(tor: Boolean?) {
+        val now = linking ?: Linking(context, scope).also { linking = it }
+        now.start()
+        tor?.let(now::choose)
+        linkingJob?.cancel()
+        linkingJob = scope.launch {
+            launch {
+                delay(LINKING_LASTS)
+                stopLinking()
+            }
+            now.state.collect(::sendLinking)
+        }
+    }
+
+    private fun stopLinking() {
+        linking?.stop()
+        linking = null
+        linkingJob?.cancel()
+        linkingJob = null
+        sendLinking(null)
+    }
+
+    private fun sendLinking(state: CameraState?) {
+        val master = store.viewers.find { it.master && !it.web } ?: return
+        val request = state?.request
+        val values = if (state == null) listOf("open" to JsonPrimitive(false)) else listOf(
+            "open" to JsonPrimitive(true),
+            "tor" to JsonPrimitive(state.tor),
+            "qr" to JsonPrimitive(state.qr.orEmpty()),
+            "blocked" to JsonPrimitive(!state.tor && (state.relayDown || state.notAllowed || state.refused != null)),
+        ) + if (request == null) emptyList() else listOf(
+            "pubkey" to JsonPrimitive(request.pubkey),
+            "nonce" to JsonPrimitive(request.nonce),
+            "name" to JsonPrimitive(request.name),
+            "code" to JsonPrimitive(request.code),
+        )
+        channels[master.pubkey]?.send(message("link", *values.toTypedArray()).toString())
     }
 
     /** People a viewer asks to add. They only count once accepted on this phone. */
@@ -344,7 +422,7 @@ class CameraControl(
 
     private fun status(viewer: String): JsonObject {
         val peer = store.viewers.find { it.pubkey == viewer }
-        val status = status(peer?.permissions.orEmpty(), peer?.alerts.orEmpty())
+        val status = JsonObject(status(peer?.permissions.orEmpty(), peer?.alerts.orEmpty()) + mapOf("master" to JsonPrimitive(store.viewers.isMaster(viewer))))
         if (peer == null || peer.move == 0L) return status
         // It still has to go from Tailscale to Tor, or back: this tells it where.
         val address = if (peer.tor) Onion.address.value else Tailscale.address()?.let { "$it:$CITRINE_PORT" }
@@ -423,6 +501,8 @@ class CameraControl(
 
     companion object {
         val LINES = listOf(480, 720, 1080)
+        private val OF_MASTER = setOf("link", "link_answer", "person", "person_del")
+        private const val LINKING_LASTS = 15 * 60_000L
         private const val ALERT_EVERY = 5 * 60_000L
         private const val PIECE = 16_000
         private const val MAX_WAITING = 512_000L

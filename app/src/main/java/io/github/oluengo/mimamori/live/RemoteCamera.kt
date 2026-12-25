@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.Base64
+import io.github.oluengo.mimamori.PairRequest
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.account.CameraInfo
@@ -60,6 +61,8 @@ data class CameraStatus(
     /** The camera wants this viewer to come through [address] from now on; 0 if not. */
     val move: Long,
     val address: String,
+    /** This viewer decides everything, people included. */
+    val master: Boolean,
     val clips: Int,
     val bytes: Long,
     val battery: Int,
@@ -89,6 +92,7 @@ data class CameraStatus(
                 web = json["web"]?.jsonPrimitive?.content?.toBoolean(),
                 move = json["move"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
                 address = json["address"]?.jsonPrimitive?.content.orEmpty(),
+                master = json["master"]?.jsonPrimitive?.content == "true",
                 clips = value("clips").toInt(),
                 bytes = value("bytes").toLong(),
                 battery = value("battery").toInt(),
@@ -109,6 +113,9 @@ data class Download(
     val shown: Boolean = true,
 )
 
+/** Adding somebody to the camera from here. */
+data class RemoteLinking(val tor: Boolean, val qr: String?, val blocked: Boolean, val request: PairRequest?)
+
 data class RemoteState(
     val connected: Boolean = false,
     val status: CameraStatus? = null,
@@ -116,6 +123,8 @@ data class RemoteState(
     val clips: List<Clip>? = null,
     /** Only with full control. */
     val people: List<Peer>? = null,
+    /** Only for the master, while it adds somebody. */
+    val linking: RemoteLinking? = null,
     /** Whether the test alert went out. */
     val alertSent: Boolean? = null,
     val pictures: Map<String, Bitmap> = emptyMap(),
@@ -168,6 +177,25 @@ class RemoteCamera(app: Application) {
         if (info.people.isNotEmpty()) order("people", "list" to People.toJson(info.people))
     }
 
+    /** Only for the master. With [tor] null, as last time. */
+    fun link(on: Boolean, tor: Boolean? = null) {
+        val values = listOfNotNull("on" to JsonPrimitive(on), tor?.let { "tor" to JsonPrimitive(it) })
+        order("link", *values.toTypedArray())
+        if (!on) _state.update { it.copy(linking = null) }
+    }
+
+    fun answer(request: PairRequest, permissions: Set<Permission>?) = order(
+        "link_answer",
+        "pubkey" to JsonPrimitive(request.pubkey),
+        "nonce" to JsonPrimitive(request.nonce),
+        "ok" to JsonPrimitive(permissions != null),
+        "can" to JsonPrimitive(Permission.text(permissions.orEmpty())),
+    )
+
+    fun change(person: Peer) = order("person", *(People.toJson(listOf(person)).single().jsonObject.toList().toTypedArray()))
+
+    fun remove(person: Peer) = order("person_del", "pubkey" to JsonPrimitive(person.pubkey))
+
     fun video(on: Boolean) {
         video = on
         order("video", "on" to JsonPrimitive(on))
@@ -198,7 +226,7 @@ class RemoteCamera(app: Application) {
         asked.clear()
         val lost = _state.value.download?.takeIf { it.file == null }
         if (lost != null) abandon()
-        _state.update { it.copy(connected = false, motion = null, download = if (lost != null) lost.copy(failed = true) else it.download) }
+        _state.update { it.copy(connected = false, motion = null, linking = null, download = if (lost != null) lost.copy(failed = true) else it.download) }
     }
 
     fun set(key: String, value: Any) {
@@ -310,6 +338,12 @@ class RemoteCamera(app: Application) {
             when (value("t")) {
                 "status" -> _state.update {
                     it.copy(status = CameraStatus.parse(json))
+                }
+                "link" -> {
+                    fun text(key: String) = json[key]?.jsonPrimitive?.content.orEmpty()
+                    val request = if (text("nonce").isEmpty()) null else PairRequest(text("pubkey"), text("nonce"), text("name"), text("code"))
+                    val linking = if (text("open") != "true") null else RemoteLinking(text("tor") == "true", text("qr").ifEmpty { null }, text("blocked") == "true", request)
+                    _state.update { it.copy(linking = linking) }
                 }
                 "people" -> _state.update { it.copy(people = People.parse(json["list"])) }
                 "alert" -> _state.update { it.copy(alertSent = json["sent"]?.jsonPrimitive?.content == "true") }

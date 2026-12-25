@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0
+
+Update both phones, and then choose the master on the camera's phone.
+
+- Master: one person, chosen on the camera's phone, who manages its people from their own: add, change permissions and connection, and remove. The order is camera's phone, master, everybody else. Settings, "People and permissions".
+- The master's phone asks for the fingerprint or PIN to enter there. Only the camera's phone can remove the master. A browser cannot be one.
+- "Full control" is now everything but managing people.
+- The camera's people page shows who is linked first, and the code after "Add somebody".
+- Mimamori has the MIT license.
+
 ## 0.10.2
 
 - Tor tells what it is doing, step by step, wherever something waits for it: the live view, linking, and the camera's screen. The onion is amber while it connects and purple when it is on; touch it to see the steps.

@@ -17,7 +17,9 @@ object People {
     fun toJson(people: List<Peer>) = JsonArray(
         people.map {
             JsonObject(
-                mapOf("pubkey" to JsonPrimitive(it.pubkey), "name" to JsonPrimitive(it.name), "can" to JsonPrimitive(Permission.text(it.permissions))),
+                mapOf("pubkey" to JsonPrimitive(it.pubkey), "name" to JsonPrimitive(it.name), "can" to JsonPrimitive(Permission.text(it.permissions)),
+                    "tor" to JsonPrimitive(it.tor), "move" to JsonPrimitive(it.move), "master" to JsonPrimitive(it.master), "web" to JsonPrimitive(it.web),
+                ),
             )
         },
     )
@@ -26,7 +28,11 @@ object People {
         runCatching {
             fun text(key: String) = it.jsonObject.getValue(key).jsonPrimitive.content
             require(Regex("[0-9a-f]{64}").matches(text("pubkey")))
-            Peer(text("pubkey"), text("name").take(40), permissions = Permission.parse(text("can")))
+            fun more(key: String) = it.jsonObject[key]?.jsonPrimitive?.content.orEmpty()
+            Peer(
+                text("pubkey"), text("name").take(40), permissions = Permission.parse(text("can")),
+                tor = more("tor") == "true", move = more("move").toLongOrNull() ?: 0, master = more("master") == "true", web = more("web") == "true",
+            )
         }.getOrNull()
     }
 }

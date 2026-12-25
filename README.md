@@ -108,3 +108,11 @@ GitHub Actions builds an APK on every push. Signing uses the secrets `MIMAMORI_K
 ## Privacy
 
 Point the camera only at your own space, not at the street or shared areas, and tell the people who live with you or visit.
+
+## People
+
+The camera's phone is above everybody. There, one linked phone can be chosen as the **master**: it then manages the camera's people from afar (add, change, remove), after its own fingerprint or PIN. Only the camera's phone can choose or remove the master, and a browser cannot be one. Everybody else has the permissions they were given; "Full control" is everything but managing people. The camera checks all this by itself on every order.
+
+## License
+
+[MIT](LICENSE)

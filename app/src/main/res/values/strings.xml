@@ -19,7 +19,6 @@
     <string name="ask_check">Check that the viewer shows the same number</string>
     <string name="reject">Reject</string>
     <string name="approve">Approve</string>
-    <string name="linked_viewers">Linked viewers · %1$d</string>
     <string name="no_viewers">None. Nobody can see the camera.</string>
     <string name="connect_title">Connect to the camera</string>
     <string name="scan_hint">Point at the QR shown by the camera phone.</string>
@@ -121,7 +120,7 @@
     <string name="can_watch">Turn keeping watch on and off</string>
     <string name="can_night">Low light and flash</string>
     <string name="can_clips">See and save clips</string>
-    <string name="can_full">Full control: also record, delete and settings</string>
+    <string name="can_full">Full control: everything but managing people</string>
     <string name="can_everything">Full control</string>
     <string name="viewer_name">Name</string>
     <string name="remove_viewer">Remove this viewer</string>
@@ -315,4 +314,26 @@
     <string name="tor_no_answer">No answer; trying again</string>
     <string name="tor_viewer">Viewer connected</string>
     <string name="was_tailscale">This code is for Tailscale. To use Tor, choose Tor on the camera and scan that other code.</string>
+    <string name="add_somebody">Add somebody</string>
+    <string name="master">Master</string>
+    <string name="master_note">Decides everything, also from afar</string>
+    <string name="no_master">No master</string>
+    <string name="no_master_note">Choose who can manage this camera from their phone. There can only be one.</string>
+    <string name="no_master_browsers">It has to be a phone with Mimamori, not a browser.</string>
+    <string name="choose_master">Choose %1$s</string>
+    <string name="remove">Remove</string>
+    <string name="remove_master">Remove the master</string>
+    <string name="remove_master_note">%1$s will no longer see this camera or manage it. Everybody else stays the same.</string>
+    <string name="you">You</string>
+    <string name="master_only_there">Can only be removed on the camera’s phone</string>
+    <string name="confirm_owner">Confirm it is you</string>
+    <string name="confirm_owner_note">With this phone’s fingerprint or PIN. It is asked every time you come in here.</string>
+    <string name="no_screen_lock">This phone has no screen lock. Set one in Android’s settings to manage people from here.</string>
+    <string name="confirm">Confirm</string>
+    <string name="wait_camera">Asking the camera for the code…</string>
+    <string name="wait_tor_there">Tor is starting on the camera’s phone…</string>
+    <string name="no_tailscale_there">Tailscale is off on the camera’s phone. You can use Tor.</string>
+    <string name="blocked_there">The camera’s relay does not let new people through. See this same page on its phone, or use Tor.</string>
+    <string name="copy_from_note_master">This camera takes its settings, and its people are added.</string>
+    <string name="licence">License</string>
 </resources>

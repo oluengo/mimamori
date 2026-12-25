@@ -57,6 +57,9 @@ class CameraRelays(
     /** Whether the last message of this key came through Tor. */
     fun cameByTor(viewer: String) = viewer in fromOnion
 
+    /** Whether it came through public relays, as browsers do. */
+    fun cameByWeb(viewer: String) = viewer in fromPublic
+
     /** Only in this phone's relay. */
     fun publishHere(event: Event) = local.publish(event)
 

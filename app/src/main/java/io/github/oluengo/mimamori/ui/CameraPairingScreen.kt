@@ -1,11 +1,13 @@
 package io.github.oluengo.mimamori.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,36 +66,113 @@ fun CameraPairingScreen(onBack: () -> Unit, model: CameraModel = viewModel()) {
         model.start()
         onStopOrDispose { model.stop() }
     }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    // Once accepted or rejected, back to the list.
+    var asked by remember { mutableStateOf(false) }
+    val request = state.request
+    LaunchedEffect(request) {
+        if (request == null && asked) adding = false
+        asked = request != null
+    }
+    BackHandler(adding) { adding = false }
+    Screen {
+        Title(stringResource(if (adding) R.string.add_somebody else R.string.people))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (request != null) {
+                Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve)
+            } else if (adding || state.viewers.isEmpty()) {
+                Code(state.qr, state.tor, model::choose) { if (state.tor) TorConsole() else Note(stringResource(R.string.no_tailscale), color = Palette.danger) }
+                // Through Tor, Citrine is not needed.
+                if (state.relayDown && !state.tor) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
+                if (state.notAllowed && !state.tor) AllowInCitrine(model.npub)
+                state.refused?.takeIf { !state.tor }?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
+                if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
+            } else {
+                PeopleList(state.viewers, onAdd = { adding = true }, model::change, model::remove) { master, onEdit ->
+                    if (master != null) MasterHere(master, onEdit) { model.remove(master) }
+                    else ChooseMaster(state.viewers.filter { !it.web }, model::chooseMaster)
+                }
+            }
+        }
+        PlainButton(stringResource(R.string.back), Modifier.fillMaxWidth()) { if (adding) adding = false else onBack() }
+    }
+}
+
+/** The master on top, and below everybody else, who can be changed. */
+@Composable
+internal fun PeopleList(
+    people: List<Peer>,
+    onAdd: () -> Unit,
+    onChange: (Peer) -> Unit,
+    onRemove: (Peer) -> Unit,
+    top: @Composable (master: Peer?, onEdit: () -> Unit) -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    state.viewers.find { it.pubkey == editing }?.let { viewer ->
+    people.find { it.pubkey == editing }?.let { person ->
         ViewerDialog(
-            viewer,
+            person,
             onSave = {
-                model.change(it)
+                onChange(it)
                 editing = null
             },
             onRemove = {
-                model.remove(viewer)
+                onRemove(person)
                 editing = null
             },
             onClose = { editing = null },
         )
     }
-    Screen {
-        Title(stringResource(R.string.people))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            val request = state.request
-            if (request != null) Ask(request, isFirst = state.viewers.isEmpty(), model::reject, model::approve) else Code(state.qr, state.tor, model::choose)
-            // Through Tor, Citrine is not needed.
-            if (state.relayDown && !state.tor) Note(stringResource(R.string.camera_relay_down), color = Palette.danger)
-            if (state.notAllowed && !state.tor) AllowInCitrine(model.npub)
-            state.refused?.takeIf { !state.tor }?.let { Note(stringResource(R.string.relay_refused, it), color = Palette.danger) }
+    val master = people.find { it.master }
+    top(master) { editing = master?.pubkey }
+    people.filter { !it.master }.forEach { ViewerRow(it) { editing = it.pubkey } }
+    MainButton(stringResource(R.string.add_somebody), Modifier.fillMaxWidth(), onClick = onAdd)
+}
 
-            Text(stringResource(R.string.linked_viewers, state.viewers.size), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            if (state.viewers.isEmpty()) Note(stringResource(R.string.no_viewers))
-            state.viewers.forEach { ViewerRow(it) { editing = it.pubkey } }
+@Composable
+internal fun MasterCard(name: String, note: String, more: @Composable ColumnScope.() -> Unit = {}) = Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp),
+    color = Palette.card,
+    border = BorderStroke(1.5.dp, Palette.accent),
+) {
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(2.dp)) {
+        Text(name + " · " + stringResource(R.string.master), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(note, color = Palette.muted, fontSize = 12.sp, lineHeight = 17.sp)
+        more()
+    }
+}
+
+/** On the camera's phone, the only place where the master can be removed. */
+@Composable
+private fun MasterHere(master: Peer, onEdit: () -> Unit, onRemove: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Title(stringResource(R.string.remove_master), 18) },
+        text = { Note(stringResource(R.string.remove_master_note, master.name), color = Palette.text) },
+        confirmButton = {
+            LinkButton(stringResource(R.string.remove), color = Palette.danger) {
+                asking = false
+                onRemove()
+            }
+        },
+        dismissButton = { LinkButton(stringResource(R.string.cancel)) { asking = false } },
+    )
+    MasterCard(master.name, (if (master.tor) "Tor · " else "") + stringResource(R.string.master_note)) {
+        if (master.move != 0L) Text(stringResource(R.string.will_change, wayName(master.tor)), color = Palette.accent, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), Arrangement.End) {
+            LinkButton(stringResource(R.string.remove), color = Palette.danger) { asking = true }
+            LinkButton(stringResource(R.string.change), color = Palette.accent, onClick = onEdit)
         }
-        PlainButton(stringResource(R.string.back), Modifier.fillMaxWidth(), onBack)
+    }
+}
+
+@Composable
+private fun ChooseMaster(people: List<Peer>, onChoose: (Peer) -> Unit) = Card {
+    Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
+        Title(stringResource(R.string.no_master), 16)
+        Note(stringResource(if (people.isEmpty()) R.string.no_master_browsers else R.string.no_master_note))
+        people.forEach { PlainButton(stringResource(R.string.choose_master, it.name), Modifier.fillMaxWidth()) { onChoose(it) } }
     }
 }
 
@@ -123,7 +203,7 @@ private fun AllowInCitrine(npub: String) = Card {
 }
 
 @Composable
-private fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit) = Card {
+internal fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit, missing: @Composable () -> Unit) = Card {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
@@ -131,7 +211,7 @@ private fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit) = Card {
         Segments(listOf(false, true).map { it to wayName(it) }, tor, onTor)
         Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note), Modifier.fillMaxWidth())
         if (qr == null) {
-            if (tor) TorConsole() else Note(stringResource(R.string.no_tailscale), color = Palette.danger)
+            missing()
         } else {
             if (tor) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Onion(true, 20.dp, dark = false)
@@ -169,7 +249,7 @@ private fun Qr(text: String) {
 }
 
 @Composable
-private fun Ask(request: PairRequest, isFirst: Boolean, onReject: () -> Unit, onApprove: (Set<Permission>) -> Unit) = Card {
+internal fun Ask(request: PairRequest, isFirst: Boolean, onReject: () -> Unit, onApprove: (Set<Permission>) -> Unit) = Card {
     // The first viewer is the owner's; from then on, others only see unless told otherwise.
     var permissions by remember(request.nonce) { mutableStateOf(if (isFirst) setOf(Permission.FULL) else emptySet()) }
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(14.dp)) {
@@ -262,8 +342,11 @@ private fun ViewerDialog(viewer: Peer, onSave: (Peer) -> Unit, onRemove: () -> U
                 Segments(listOf(false, true).map { it to wayName(it) }, tor) { tor = it }
                 Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note))
                 if (tor != viewer.tor) Note(stringResource(R.string.change_note), color = Palette.text)
-                Permissions(permissions) { permissions = it }
-                LinkButton(stringResource(R.string.remove_viewer), color = Palette.danger, onClick = onRemove)
+                // The master can do everything, and is removed in its own place.
+                if (!viewer.master) {
+                    Permissions(permissions) { permissions = it }
+                    LinkButton(stringResource(R.string.remove_viewer), color = Palette.danger, onClick = onRemove)
+                }
             }
         },
         confirmButton = {

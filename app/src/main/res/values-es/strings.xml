@@ -18,7 +18,6 @@
     <string name="ask_check">Comprueba que el visor enseña el mismo número</string>
     <string name="reject">Rechazar</string>
     <string name="approve">Aprobar</string>
-    <string name="linked_viewers">Visores vinculados · %1$d</string>
     <string name="no_viewers">Ninguno. Nadie puede ver la cámara.</string>
     <string name="connect_title">Conectar con la cámara</string>
     <string name="scan_hint">Apunta al QR que enseña el móvil que hace de cámara.</string>
@@ -120,7 +119,7 @@
     <string name="can_watch">Activar y pausar la vigilancia</string>
     <string name="can_night">Poca luz y flash</string>
     <string name="can_clips">Ver y guardar clips</string>
-    <string name="can_full">Control total: también grabar, eliminar y ajustes</string>
+    <string name="can_full">Control total: todo menos gestionar personas</string>
     <string name="can_everything">Control total</string>
     <string name="viewer_name">Nombre</string>
     <string name="remove_viewer">Quitar este visor</string>
@@ -316,4 +315,26 @@
     <string name="tor_no_answer">No responde; lo vuelvo a intentar</string>
     <string name="tor_viewer">Visor conectado</string>
     <string name="was_tailscale">Este código es de Tailscale. Para ir por Tor, elige Tor en la cámara y escanea ese otro código.</string>
+    <string name="add_somebody">Añadir a alguien</string>
+    <string name="master">Máster</string>
+    <string name="master_note">Lo decide todo, también desde lejos</string>
+    <string name="no_master">Sin máster</string>
+    <string name="no_master_note">Elige quién podrá gestionar esta cámara desde su móvil. Solo puede haber uno.</string>
+    <string name="no_master_browsers">Tiene que ser un móvil con Mimamori, no un navegador.</string>
+    <string name="choose_master">Elegir a %1$s</string>
+    <string name="remove">Quitar</string>
+    <string name="remove_master">Quitar al máster</string>
+    <string name="remove_master_note">%1$s dejará de ver esta cámara y de gestionarla. Las demás personas siguen igual.</string>
+    <string name="you">Tú</string>
+    <string name="master_only_there">Solo se puede quitar en el móvil de la cámara</string>
+    <string name="confirm_owner">Confirma que eres tú</string>
+    <string name="confirm_owner_note">Con la huella o el PIN del móvil. Se pide cada vez que entras aquí.</string>
+    <string name="no_screen_lock">Este móvil no tiene bloqueo de pantalla. Ponlo en los ajustes de Android para gestionar personas desde aquí.</string>
+    <string name="confirm">Confirmar</string>
+    <string name="wait_camera">Pidiendo el código a la cámara…</string>
+    <string name="wait_tor_there">Tor está arrancando en el móvil de la cámara…</string>
+    <string name="no_tailscale_there">Tailscale está apagado en el móvil de la cámara. Puedes usar Tor.</string>
+    <string name="blocked_there">El relé de la cámara no deja pasar a nadie nuevo. Mira esta misma página en su móvil, o usa Tor.</string>
+    <string name="copy_from_note_master">Esta cámara toma sus ajustes y se añaden sus personas.</string>
+    <string name="licence">Licencia</string>
 </resources>

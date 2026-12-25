@@ -306,15 +306,28 @@ private fun CameraList(cameras: List<Linked>, onAdd: () -> Unit, onChangeMode: (
 /** Only to look at: they are managed on the camera's phone. */
 @Composable
 private fun PeoplePage(cameras: List<Linked>) {
+    // Asked every time this page opens, if there is something to manage from here.
+    var open by remember { mutableStateOf(false) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    if (!open && cameras.any { it.status?.master == true }) {
+        OwnerLock { open = true }
+        return
+    }
+    val camera = cameras.find { it.peer.pubkey == chosen } ?: cameras.firstOrNull { it.status?.master == true } ?: cameras.firstOrNull() ?: return
+    if (cameras.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        cameras.forEach { Chip(it.name, it === camera) { chosen = it.peer.pubkey } }
+    }
+    val people = camera.remote.people
+    if (camera.status?.master == true) {
+        key(camera.peer.pubkey) { RemotePeople(camera.remote, camera.model.remote) }
+        return
+    }
     Note(stringResource(R.string.people_viewer_note))
-    cameras.forEach { camera ->
-        Section(camera.name) {
-            val people = camera.remote.people
-            when {
-                camera.status == null -> Note(stringResource(R.string.not_connected))
-                people == null || !camera.status.can.allows(Permission.FULL) -> Note(stringResource(R.string.not_allowed_here))
-                else -> people.forEach { RelayLine(it.name, permissionsText(it.permissions)) }
-            }
+    Section(camera.name) {
+        when {
+            camera.status == null -> Note(stringResource(R.string.not_connected))
+            people == null || !camera.status.can.allows(Permission.FULL) -> Note(stringResource(R.string.not_allowed_here))
+            else -> people.forEach { RelayLine(it.name, if (it.master) stringResource(R.string.master) else permissionsText(it.permissions)) }
         }
     }
 }
@@ -346,14 +359,20 @@ private fun CameraPage(camera: Linked, others: List<Pair<String, CameraInfo>>, o
         PlainButton(stringResource(R.string.unlink), Modifier.fillMaxWidth()) { asking = true }
     }
     copying?.let { (name, info) ->
+        // The master's people are added at once, so it has to be the master.
+        val isMaster = status?.master == true
+        fun copy() {
+            camera.model.remote.copyFrom(info)
+            copying = null
+        }
+        val check = rememberOwnerCheck(::copy)
         AlertDialog(
             onDismissRequest = { copying = null },
             title = { Title(stringResource(R.string.copy_from, name), 18) },
-            text = { Note(stringResource(R.string.copy_from_note), color = Palette.text) },
+            text = { Note(stringResource(if (isMaster) R.string.copy_from_note_master else R.string.copy_from_note), color = Palette.text) },
             confirmButton = {
                 LinkButton(stringResource(R.string.copy), color = Palette.accent) {
-                    camera.model.remote.copyFrom(info)
-                    copying = null
+                    if (isMaster && info.people.isNotEmpty() && check != null) check() else copy()
                 }
             },
             dismissButton = { LinkButton(stringResource(R.string.cancel)) { copying = null } },

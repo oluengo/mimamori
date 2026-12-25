@@ -53,6 +53,7 @@ fun AboutPage() {
         }
         Link(stringResource(R.string.whats_new), null) { open(context, Updater.notes(BuildConfig.VERSION_NAME)) }
         Link(stringResource(R.string.source_code), REPOSITORY.removePrefix("https://")) { open(context, REPOSITORY) }
+        Link(stringResource(R.string.licence), "MIT") { open(context, "$REPOSITORY/blob/main/LICENSE") }
         Link(stringResource(R.string.report_problem), null) { open(context, "$REPOSITORY/issues/new") }
     }
     Section(stringResource(R.string.support)) {

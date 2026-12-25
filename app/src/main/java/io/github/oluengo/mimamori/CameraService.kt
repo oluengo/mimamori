@@ -197,6 +197,10 @@ class CameraService : Service() {
             if (message.type == Pairing.LIVE_START) send(viewer, message.nonce, Pairing.LIVE_DENIED, "")
             return
         }
+        // Linked before browsers were told apart.
+        if (relays?.cameByWeb(viewer) == true && store.viewers.any { it.pubkey == viewer && !it.web }) {
+            store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(web = true, master = false) else it }
+        }
         arrived(viewer, tor = relays?.cameByTor(viewer) == true)
         when (message.type) {
             Pairing.LIVE_START -> streamer?.start(viewer, message.nonce)
