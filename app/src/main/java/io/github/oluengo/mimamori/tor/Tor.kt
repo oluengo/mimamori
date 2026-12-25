@@ -151,7 +151,7 @@ object Tor {
                 if (percent != _percent.value) {
                     movedAt = SystemClock.elapsedRealtime()
                     _percent.value = percent
-                    if (percent < 100) note(phaseText(percent), "$percent %")
+                    if (percent < 100) note(phaseText(percent), "$percent\u00A0%")
                 }
                 if (percent == 100 && TorService.socksPort > 0) break
                 if (SystemClock.elapsedRealtime() - movedAt > 40_000) {

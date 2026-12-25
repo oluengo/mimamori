@@ -70,7 +70,8 @@ import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
-import io.github.oluengo.mimamori.tor.Onion
+import io.github.oluengo.mimamori.tor.Tor
+import io.github.oluengo.mimamori.tor.Onion as CameraOnion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -218,7 +219,7 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
         if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
         // Only if somebody comes that way.
         if (service.running && remember(service) { store.viewers.any { it.tor } }) {
-            val onion by Onion.address.collectAsStateWithLifecycle()
+            val onion by CameraOnion.address.collectAsStateWithLifecycle()
             var console by remember { mutableStateOf(false) }
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { console = !console },
@@ -226,7 +227,8 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
                 Alignment.CenterVertically,
             ) {
                 Onion(onion != null, 18.dp, dark = false)
-                Text(torText(), color = Palette.muted, fontSize = 13.sp)
+                val ready by Tor.ready.collectAsStateWithLifecycle()
+                Text(if (ready && onion == null) stringResource(R.string.tor_publishing) else torText(), color = Palette.muted, fontSize = 13.sp)
             }
             // While it starts, without asking.
             if (console || onion == null) TorConsole()

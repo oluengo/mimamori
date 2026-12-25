@@ -78,7 +78,7 @@ fun TorConsole(modifier: Modifier = Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(clock.format(Date(step.at)), color = Color(0xFF7C828C), fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace)
                 Text(
-                    stringResource(step.text) + if (step.detail.isEmpty()) "" else " · " + step.detail,
+                    stringResource(step.text) + if (step.detail.isEmpty()) "" else " ·\u00A0" + step.detail,
                     color = if (step.bad) Color(0xFFFF9B94) else Color(0xFFD7DAE0), fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace,
                 )
             }
