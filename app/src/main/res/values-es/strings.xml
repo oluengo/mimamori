@@ -225,4 +225,5 @@
     <string name="ask_again_note">Esta cámara no conoce este móvil. Abre «Personas» en la cámara y pídelo desde aquí.</string>
     <string name="night_working">Funcionando ahora</string>
     <string name="night_waiting">Ahora no hace falta, o la cámara está cerrada</string>
+    <string name="tailscale_up">Tailscale conectado</string>
 </resources>

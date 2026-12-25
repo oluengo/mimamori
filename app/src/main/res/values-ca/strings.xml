@@ -225,4 +225,5 @@
     <string name="ask_again_note">Aquesta càmera no coneix aquest mòbil. Obre «Persones» a la càmera i demana-ho des d’aquí.</string>
     <string name="night_working">Funcionant ara</string>
     <string name="night_waiting">Ara no cal, o la càmera està tancada</string>
+    <string name="tailscale_up">Tailscale connectat</string>
 </resources>

@@ -226,4 +226,5 @@
     <string name="ask_again_note">This camera does not know this phone. Open “People” on the camera and ask from here.</string>
     <string name="night_working">Working now</string>
     <string name="night_waiting">Not needed now, or the camera is closed</string>
+    <string name="tailscale_up">Tailscale is connected</string>
 </resources>

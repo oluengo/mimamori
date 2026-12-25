@@ -159,7 +159,7 @@ private fun rememberPhone(): PhoneState {
 @Composable
 private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Unit, onToggle: () -> Unit) = Screen {
     val phone = rememberPhone()
-    val hasTailscale by produceState(true) {
+    val hasTailscale by produceState<Boolean?>(null) {
         while (true) {
             value = withContext(Dispatchers.IO) { Tailscale.address() != null }
             delay(5000)
@@ -202,7 +202,7 @@ private fun CameraHome(service: ServiceState, name: String, onSettings: () -> Un
             Fact(stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
         }
         if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
-        if (!hasTailscale) Health(false, stringResource(R.string.tailscale_down))
+        hasTailscale?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
     }
     if (service.running) {
         MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.fillMaxWidth()) {
