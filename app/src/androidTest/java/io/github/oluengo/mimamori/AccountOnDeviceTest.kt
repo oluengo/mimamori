@@ -105,6 +105,31 @@ class AccountOnDeviceTest {
         return model
     }
 
+    @Test fun showsNameAndPicture() {
+        // A picture of its own, served from here.
+        val drawn = android.graphics.Bitmap.createBitmap(600, 600, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.RED) }
+        val data = java.io.ByteArrayOutputStream().also { drawn.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        java.net.ServerSocket(0).use { server ->
+            kotlin.concurrent.thread(isDaemon = true) {
+                runCatching {
+                    while (true) server.accept().use { socket ->
+                        val reader = socket.getInputStream().bufferedReader()
+                        while (reader.readLine().isNotEmpty()) Unit
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${data.size}\r\nConnection: close\r\n\r\n".toByteArray() + data)
+                    }
+                }
+            }
+            val content = """{"name":"oscar","display_name":"Oscar","picture":"http://127.0.0.1:${server.localPort}/me.png"}"""
+            runBlocking { assertEquals(1, Net.publish(listOf(url), Event.create(user, 0, emptyList(), content))) }
+            val model = enter()
+            waitFor("the profile") { model.state.value.profile?.name == "Oscar" }
+            val image = runBlocking { model.state.value.profile!!.image(app) }!!
+            assertTrue("${image.width}", image.width in 160..320 && image.getPixel(9, 9) == android.graphics.Color.RED)
+            onMain { model.leave() }
+            assertEquals(null, model.state.value.profile)
+        }
+    }
+
     @Test fun backsUpAndRestoresWithAPassword() {
         val salon = Peer("cd".repeat(32), "Salon", "ws://100.64.0.1:4869")
         val door = Peer("ef".repeat(32), "Door", "ws://100.64.0.2:4869")

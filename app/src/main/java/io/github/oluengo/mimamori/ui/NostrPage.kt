@@ -3,16 +3,19 @@ package io.github.oluengo.mimamori.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,16 +30,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -48,6 +56,7 @@ import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.ViewerService
 import io.github.oluengo.mimamori.account.AccountModel
+import io.github.oluengo.mimamori.account.Profile
 import io.github.oluengo.mimamori.nostr.Net
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
@@ -106,8 +115,17 @@ fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: 
 
     Section(stringResource(R.string.account)) {
         val npub = remember(account) { Nip19.npub(account.pubkey.unhex()) }
-        Text(npub.take(14) + "…" + npub.takeLast(8), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Note(if (account.bunker != null) "Bunker" else "Amber")
+        val short = npub.take(12) + "…" + npub.takeLast(5)
+        val name = state.profile?.name.orEmpty()
+        LaunchedEffect(account.pubkey) { model.lookProfile() }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Avatar(state.profile)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name.ifEmpty { short }, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val signer = if (account.bunker != null) "Bunker" else "Amber"
+                Text(if (name.isEmpty()) signer else "$short · $signer", color = Palette.muted, fontSize = 12.sp)
+            }
+        }
         PlainButton(stringResource(R.string.leave), Modifier.fillMaxWidth()) {
             onLeave(account.pubkey)
             model.leave()
@@ -153,6 +171,23 @@ fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: 
         model.setPassword(it)
     }
     if (state.asksPassword) PasswordDialog(new = false, state.error?.let { stringResource(it) }, state.busy, model::cancelPassword) { model.unlock(it, onRestored) }
+}
+
+/** The picture, or the first letter of the name meanwhile. */
+@Composable
+private fun Avatar(profile: Profile?) {
+    val context = LocalContext.current
+    val image by produceState<Bitmap?>(null, profile?.picture) { value = profile?.image(context.applicationContext) }
+    Box(Modifier.size(48.dp).clip(CircleShape).background(Palette.soft), Alignment.Center) {
+        val picture = image
+        if (picture != null) {
+            Image(picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (!profile?.name.isNullOrEmpty()) {
+            Text(profile!!.name.take(1).uppercase(), color = Palette.accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        } else {
+            Icon(painterResource(R.drawable.ic_user), null, Modifier.size(22.dp), tint = Palette.accent)
+        }
+    }
 }
 
 /** Which cameras tell this account when something moves. */

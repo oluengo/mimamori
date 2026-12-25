@@ -237,7 +237,7 @@
     <string name="uses_tailscale">How the two phones reach each other. Mimamori only uses the connection it gives.</string>
     <string name="uses_citrine">The relay on the camera’s phone. It carries short encrypted messages.</string>
     <string name="uses_relays_camera">Only with the web viewer on, or to send alerts. Everything encrypted.</string>
-    <string name="uses_relays_viewer">Only with your Nostr account, for the encrypted copy.</string>
+    <string name="uses_relays_viewer">Only with your Nostr account: your profile and the encrypted copy. Your picture comes from wherever you keep it.</string>
     <string name="uses_github">api.github.com, to look for new versions: once a day if it is on, or when you tap “Look now”.</string>
     <string name="uses_lightning">Only when you send a zap, to get the invoice.</string>
     <string name="privacy_videos">Videos are not stored on any server: they stay on the camera phone and go to its viewers, straight or, if they connect that way, encrypted through Tor.</string>

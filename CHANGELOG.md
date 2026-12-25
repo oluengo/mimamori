@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- Settings, "Nostr": your account shows its name and picture.
+
 ## 0.10.0
 
 Update both phones.

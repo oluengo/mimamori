@@ -163,6 +163,11 @@ class Store(context: Context) {
             },
         )
 
+    /** Name and picture of the account, as they were last time. */
+    var profile: String?
+        get() = prefs.getString("profile", null)
+        set(value) = prefs.edit().putString("profile", value).apply()
+
     /** Key made from the backup's password. */
     var vaultKey: Vault.Key?
         get() = secret("vault")?.split(":")?.let { (salt, rounds, key) -> Vault.Key(salt.unhex(), rounds.toInt(), key.unhex()) }

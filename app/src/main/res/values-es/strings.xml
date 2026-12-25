@@ -236,7 +236,7 @@
     <string name="uses_tailscale">Para que los dos móviles se encuentren. Mimamori solo usa la conexión que da.</string>
     <string name="uses_citrine">El relé del móvil de la cámara. Lleva mensajes cortos cifrados.</string>
     <string name="uses_relays_camera">Solo con el visor web activado o para enviar avisos. Todo cifrado.</string>
-    <string name="uses_relays_viewer">Solo con tu cuenta de Nostr, para la copia cifrada.</string>
+    <string name="uses_relays_viewer">Solo con tu cuenta de Nostr: tu perfil y la copia cifrada. Tu foto viene de donde la tengas subida.</string>
     <string name="uses_github">api.github.com, para ver si hay versión nueva: una vez al día si está activado, o al tocar «Buscar ahora».</string>
     <string name="uses_lightning">Solo al enviar un zap, para pedir la factura.</string>
     <string name="privacy_videos">Los vídeos no se guardan en ningún servidor: se quedan en el móvil de la cámara y van a sus visores, directos o, si se conectan así, cifrados por Tor.</string>

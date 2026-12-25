@@ -236,7 +236,7 @@
     <string name="uses_tailscale">Perquè els dos mòbils es trobin. Mimamori només fa servir la connexió que dona.</string>
     <string name="uses_citrine">El relé del mòbil de la càmera. Porta missatges curts xifrats.</string>
     <string name="uses_relays_camera">Només amb el visor web activat o per enviar avisos. Tot xifrat.</string>
-    <string name="uses_relays_viewer">Només amb el teu compte de Nostr, per a la còpia xifrada.</string>
+    <string name="uses_relays_viewer">Només amb el teu compte de Nostr: el teu perfil i la còpia xifrada. La teva foto ve d’on la tinguis penjada.</string>
     <string name="uses_github">api.github.com, per veure si hi ha versió nova: un cop al dia si està activat, o en tocar «Buscar ara».</string>
     <string name="uses_lightning">Només en enviar un zap, per demanar la factura.</string>
     <string name="privacy_videos">Els vídeos no es guarden en cap servidor: es queden al mòbil de la càmera i van als seus visors, directes o, si es connecten així, xifrats per Tor.</string>

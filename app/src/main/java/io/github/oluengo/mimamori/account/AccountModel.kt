@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 
 data class AccountState(
     val account: Account? = null,
+    /** Its public name and picture, once known. */
+    val profile: Profile? = null,
     val busy: Boolean = false,
     @StringRes val error: Int? = null,
     /** When this phone last saved, or took, the copy; in seconds, or 0. */
@@ -48,7 +50,7 @@ class AccountModel(app: Application) : AndroidViewModel(app) {
     private var triedHash = ""
 
     private val _state = MutableStateFlow(
-        AccountState(store.account, savedAt = store.backupAt, hasPassword = store.vaultKey != null),
+        AccountState(store.account, Profile.known(store), savedAt = store.backupAt, hasPassword = store.vaultKey != null),
     )
     val state = _state.asStateFlow()
 
@@ -64,11 +66,24 @@ class AccountModel(app: Application) : AndroidViewModel(app) {
         }
         store.account = account
         _state.update { it.copy(account = account) }
+        lookProfile()
         look(quiet = false)
+    }
+
+    /** It may have changed since last time. */
+    fun lookProfile() {
+        val account = _state.value.account ?: return
+        viewModelScope.launch {
+            val profile = Profile.find(account.pubkey) ?: return@launch
+            if (_state.value.account?.pubkey != account.pubkey) return@launch
+            Profile.keep(store, profile)
+            _state.update { it.copy(profile = profile) }
+        }
     }
 
     fun leave() {
         store.account = null
+        store.profile = null
         store.backupAt = 0
         store.backupHash = ""
         store.backupAuto = false

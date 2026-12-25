@@ -42,6 +42,7 @@ import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.Tailscale
+import io.github.oluengo.mimamori.account.Profile
 import io.github.oluengo.mimamori.nostr.Net
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
@@ -76,7 +77,7 @@ fun commonEntries(mode: Mode, onOpen: (Common) -> Unit): List<Entry> {
             }
             Common.NOSTR -> when {
                 mode == Mode.CAMERA -> stringResource(R.string.nostr_camera_summary)
-                else -> store.account?.let { shortNpub(it.pubkey) } ?: stringResource(R.string.no_account)
+                else -> store.account?.let { account -> Profile.known(store)?.name?.ifEmpty { null } ?: shortNpub(account.pubkey) } ?: stringResource(R.string.no_account)
             }
             Common.UPDATES -> installedVersion
             Common.PRIVACY -> stringResource(R.string.connects_to)
