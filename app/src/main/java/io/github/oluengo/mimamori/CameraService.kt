@@ -162,9 +162,11 @@ class CameraService : Service() {
     private fun showControl() {
         relays?.let {
             it.setWeb(store.web)
-            it.setTor(store.viewers.any(Peer::tor))
+            // Also for who is leaving Tor, until it has.
+            it.setTor(store.viewers.any { viewer -> viewer.tor || viewer.move != 0L })
             Onion.server?.onLive = { viewer, connection ->
                 if (store.viewers.any { it.pubkey == viewer }) {
+                    arrived(viewer, tor = true)
                     streamer?.start(viewer, connection) ?: connection.close()
                 } else {
                     connection.say("DENIED")
@@ -192,6 +194,7 @@ class CameraService : Service() {
             if (message.type == Pairing.LIVE_START) send(viewer, message.nonce, Pairing.LIVE_DENIED, "")
             return
         }
+        arrived(viewer, tor = relays?.cameByTor(viewer) == true)
         when (message.type) {
             Pairing.LIVE_START -> streamer?.start(viewer, message.nonce)
             Pairing.LIVE_ANSWER -> streamer?.answer(viewer, message.nonce, message.data)
@@ -204,6 +207,13 @@ class CameraService : Service() {
             Pairing.NOTIFY_OFF -> wantsNotices(viewer, false)
             Pairing.MOTION_SEEN -> notices.seen(viewer, message.nonce)
         }
+    }
+
+    /** If this viewer had to change its way, it has. */
+    private fun arrived(viewer: String, tor: Boolean) {
+        if (store.viewers.none { it.pubkey == viewer && it.move != 0L && it.tor == tor }) return
+        store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(move = 0) else it }
+        showControl()
     }
 
     private fun wantsNotices(viewer: String, on: Boolean) {

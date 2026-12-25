@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -177,7 +176,8 @@ fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: 
 @Composable
 private fun Avatar(profile: Profile?) {
     val context = LocalContext.current
-    val image by produceState<Bitmap?>(null, profile?.picture) { value = profile?.image(context.applicationContext) }
+    var image by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(profile?.picture) { image = profile?.image(context.applicationContext) }
     Box(Modifier.size(48.dp).clip(CircleShape).background(Palette.soft), Alignment.Center) {
         val picture = image
         if (picture != null) {

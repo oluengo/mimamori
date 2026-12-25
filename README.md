@@ -61,7 +61,7 @@ When adding somebody, the camera asks how they will connect:
 
 With Tor, the camera has an address of its own (`….onion`) that leads to Mimamori and to nothing else on that phone. Whoever connects has to sign a challenge with their key; the camera then only answers those it has approved. WebRTC cannot go through Tor, so the video is H.264 over that same connection, up to 720p. The camera looks at how long each picture takes to arrive and lowers the quality before it falls behind. Neither phone learns where the other one is.
 
-Somebody already linked can change from one to the other by scanning the new code.
+To change somebody already linked, touch "Change" next to their name: their phone gets the new address the next time it connects, and keeps the old one until the new one works.
 
 ## Notifications
 

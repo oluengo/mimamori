@@ -128,7 +128,7 @@ private fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit) = Card {
     val context = LocalContext.current
     Column(Modifier.padding(18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Text(stringResource(R.string.how_connect), Modifier.fillMaxWidth(), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Segments(listOf(false to "Tailscale", true to "Tor"), tor, onTor)
+        Segments(listOf(false, true).map { it to wayName(it) }, tor, onTor)
         Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note), Modifier.fillMaxWidth())
         if (qr == null) {
             Note(stringResource(if (tor) R.string.tor_starting else R.string.no_tailscale), color = if (tor) Palette.text else Palette.danger)
@@ -201,6 +201,7 @@ private fun ViewerRow(viewer: Peer, onClick: () -> Unit) = Surface(
     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(viewer.name, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (viewer.move != 0L) Text(stringResource(R.string.will_change, wayName(viewer.tor)), color = Palette.accent, fontSize = 12.sp)
             Text((if (viewer.tor) "Tor · " else "") + permissionsText(viewer.permissions), color = Palette.muted, fontSize = 12.sp)
         }
         Text(stringResource(R.string.change), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -246,23 +247,30 @@ private fun Choice(text: String, on: Boolean, onChange: ((Boolean) -> Unit)?) = 
 private fun ViewerDialog(viewer: Peer, onSave: (Peer) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
     var name by remember { mutableStateOf(viewer.name) }
     var permissions by remember { mutableStateOf(viewer.permissions) }
+    var tor by remember { mutableStateOf(viewer.tor) }
     AlertDialog(
         onDismissRequest = onClose,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text(stringResource(R.string.viewer_name)) }, singleLine = true)
                 Note(shortNpub(viewer.pubkey))
+                Text(stringResource(R.string.how_connects), color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Segments(listOf(false, true).map { it to wayName(it) }, tor) { tor = it }
+                Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note))
+                if (tor != viewer.tor) Note(stringResource(R.string.change_note), color = Palette.text)
                 Permissions(permissions) { permissions = it }
                 LinkButton(stringResource(R.string.remove_viewer), color = Palette.danger, onClick = onRemove)
             }
         },
         confirmButton = {
             LinkButton(stringResource(R.string.save), color = Palette.accent) {
-                onSave(viewer.copy(name = name.trim().ifEmpty { viewer.name }, permissions = permissions))
+                onSave(viewer.copy(name = name.trim().ifEmpty { viewer.name }, permissions = permissions, tor = tor))
             }
         },
         dismissButton = { LinkButton(stringResource(R.string.cancel), onClick = onClose) },
     )
 }
+
+private fun wayName(tor: Boolean) = if (tor) "Tor" else "Tailscale"
 
 private fun shortNpub(pubkey: String) = Nip19.npub(pubkey.unhex()).let { it.take(12) + "…" + it.takeLast(5) }

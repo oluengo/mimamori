@@ -297,4 +297,8 @@
     <string name="live_slow_tor">La cámara no responde por Tor. Puede estar apagada o sin internet. Sigo probando.</string>
     <string name="by_tor">Conexión por Tor</string>
     <string name="uses_tor">Para llegar a la cámara sin Tailscale. Tor va dentro de la app y solo funciona mientras hace falta. Oculta dónde está cada móvil.</string>
+    <string name="how_connects">¿Cómo se conecta?</string>
+    <string name="change_note">Su móvil cambia solo la próxima vez que abra Mimamori. No hay que escanear nada.</string>
+    <string name="will_change">Pasará a %1$s cuando abra la app</string>
+    <string name="light_reading">Luz ahora: %1$s</string>
 </resources>

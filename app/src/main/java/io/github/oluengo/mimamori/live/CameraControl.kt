@@ -5,12 +5,14 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import android.util.Base64
 import android.util.Log
+import io.github.oluengo.mimamori.CITRINE_PORT
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.Tailscale
 import io.github.oluengo.mimamori.account.Alerts
 import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.allows
@@ -19,6 +21,7 @@ import io.github.oluengo.mimamori.clips.ClipStore
 import io.github.oluengo.mimamori.clips.Recorder
 import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.nostr.Nip19
+import io.github.oluengo.mimamori.tor.Onion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -339,7 +342,14 @@ class CameraControl(
         set(JsonObject(mapOf(key to json)), setOf(Permission.FULL))
     }
 
-    private fun status(viewer: String) = status(permissions(viewer), store.viewers.find { it.pubkey == viewer }?.alerts.orEmpty())
+    private fun status(viewer: String): JsonObject {
+        val peer = store.viewers.find { it.pubkey == viewer }
+        val status = status(peer?.permissions.orEmpty(), peer?.alerts.orEmpty())
+        if (peer == null || peer.move == 0L) return status
+        // It still has to go from Tailscale to Tor, or back: this tells it where.
+        val address = if (peer.tor) Onion.address.value else Tailscale.address()?.let { "$it:$CITRINE_PORT" }
+        return if (address == null) status else JsonObject(status + mapOf("move" to JsonPrimitive(peer.move), "address" to JsonPrimitive("ws://$address")))
+    }
 
     private fun status(can: Set<Permission>, account: String = ""): JsonObject {
         val seesClips = can.allows(Permission.CLIPS)
@@ -358,6 +368,7 @@ class CameraControl(
             "torch" to JsonPrimitive(torch),
             "night" to JsonPrimitive(store.night.name),
             "nightNow" to JsonPrimitive(nightNow),
+            "light" to JsonPrimitive(PhoneCamera.reading),
             "can" to JsonPrimitive(Permission.text(can)),
             "alerts" to JsonPrimitive(account),
             "web" to JsonPrimitive(store.web),

@@ -92,12 +92,21 @@ private fun rememberLinked(peer: Peer, visible: Boolean, viewer: ViewerModel, ac
     val model: LiveModel = viewModel(key = "live-" + peer.pubkey)
     val live by model.state.collectAsStateWithLifecycle()
     val remote by model.remote.state.collectAsStateWithLifecycle()
-    LifecycleStartEffect(peer.pubkey) {
+    LifecycleStartEffect(peer.pubkey, peer.relay) {
         model.start(peer)
         onStopOrDispose { model.stop() }
     }
     LaunchedEffect(visible) { model.show(visible) }
     remote.status?.name?.let { name -> LaunchedEffect(name) { viewer.renamed(peer, name) } }
+    remote.status?.takeIf { it.move != 0L && it.move != peer.move }?.let { status ->
+        LaunchedEffect(status.move) { viewer.moved(peer, status.move, status.address) }
+    }
+    if (peer.other.isNotEmpty()) LaunchedEffect(peer.relay, live.live, live.slow) {
+        if (live.live) viewer.arrived(peer) else if (live.slow) {
+            delay(15_000)
+            viewer.goBack(peer)
+        }
+    }
     val people = remote.people
     remote.status?.takeIf { people != null && it.can.allows(Permission.FULL) }?.let { status ->
         val info = CameraInfo.of(status, people!!)

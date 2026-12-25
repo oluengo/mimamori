@@ -80,6 +80,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
         }
         ticker = viewModelScope.launch {
             while (true) {
+                _state.update { it.copy(viewers = store.viewers) }
                 showCode()
                 // The viewer repeats its request; if it stops, it has gone away.
                 if (System.currentTimeMillis() - lastSeen > 20_000) _state.update { it.copy(request = null) }
@@ -138,7 +139,10 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun remove(viewer: Peer) = saveViewers(store.viewers.filter { it.pubkey != viewer.pubkey })
 
-    fun change(viewer: Peer) = saveViewers(store.viewers.map { if (it.pubkey == viewer.pubkey) viewer.copy(alerts = it.alerts, notify = it.notify) else it })
+    fun change(viewer: Peer) = saveViewers(store.viewers.map { 
+        // To another way: its phone is told the new address, and nothing has to be scanned again.
+        if (it.pubkey == viewer.pubkey) viewer.copy(alerts = it.alerts, notify = it.notify, move = if (viewer.tor != it.tor) System.currentTimeMillis() else it.move) else it
+     })
 
     private fun saveViewers(viewers: List<Peer>) {
         store.viewers = viewers
@@ -158,7 +162,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
                     // It may have changed from one way to the other.
                     val tor = relays?.cameByTor(event.pubkey) == true
                     if (store.viewers.any { it.pubkey == event.pubkey && it.tor != tor }) {
-                        saveViewers(store.viewers.map { if (it.pubkey == event.pubkey) it.copy(tor = tor) else it })
+                        saveViewers(store.viewers.map { if (it.pubkey == event.pubkey) it.copy(tor = tor, move = 0) else it })
                     }
                     reply(event.pubkey, message.nonce, Pairing.ACCEPT)
                 }

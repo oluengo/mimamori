@@ -51,10 +51,15 @@ data class CameraStatus(
     val night: Night,
     /** It is using its night exposure right now. */
     val nightNow: Boolean,
+    /** How much light there is, in numbers. */
+    val light: String,
     /** Account that gets the alerts of this viewer, or empty; null if the camera is too old. */
     val alerts: String?,
     /** Whether browsers can reach it; null if the camera is too old. */
     val web: Boolean?,
+    /** The camera wants this viewer to come through [address] from now on; 0 if not. */
+    val move: Long,
+    val address: String,
     val clips: Int,
     val bytes: Long,
     val battery: Int,
@@ -79,8 +84,11 @@ data class CameraStatus(
                 torch = json["torch"]?.jsonPrimitive?.content == "true",
                 night = Night.entries.find { it.name == json["night"]?.jsonPrimitive?.content } ?: Night.OFF,
                 nightNow = json["nightNow"]?.jsonPrimitive?.content == "true",
+                light = json["light"]?.jsonPrimitive?.content.orEmpty(),
                 alerts = json["alerts"]?.jsonPrimitive?.content,
                 web = json["web"]?.jsonPrimitive?.content?.toBoolean(),
+                move = json["move"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
+                address = json["address"]?.jsonPrimitive?.content.orEmpty(),
                 clips = value("clips").toInt(),
                 bytes = value("bytes").toLong(),
                 battery = value("battery").toInt(),

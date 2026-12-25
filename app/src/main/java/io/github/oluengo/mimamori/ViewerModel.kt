@@ -109,6 +109,24 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
         if (_state.value is ViewerState.Linked) _state.value = ViewerState.Linked(store.cameras)
     }
 
+    /** The camera has another address for this phone. [change] is its date, to do it only once. */
+    fun moved(camera: Peer, change: Long, address: String) = edit(camera) {
+        if (it.move == change) it else it.copy(relay = address, other = it.relay.takeIf { old -> old != address }.orEmpty(), move = change)
+    }
+
+    /** The address works: the other one is no longer needed. */
+    fun arrived(camera: Peer) = edit(camera) { it.copy(other = "") }
+
+    /** The new address does not work here, for example without Tailscale: back to the other one. */
+    fun goBack(camera: Peer) = edit(camera) { if (it.other.isEmpty()) it else it.copy(relay = it.other, other = it.relay) }
+
+    private fun edit(camera: Peer, change: (Peer) -> Peer) {
+        val next = store.cameras.map { if (it.pubkey == camera.pubkey) change(it) else it }
+        if (next == store.cameras) return
+        store.cameras = next
+        if (_state.value is ViewerState.Linked) _state.value = ViewerState.Linked(next)
+    }
+
     private fun receive(event: Event) {
         val current = attempt ?: return
         if (event.pubkey != current.camera.hex()) return

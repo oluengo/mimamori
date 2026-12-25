@@ -2,6 +2,10 @@
 
 ## 0.10.1
 
+Update both phones.
+
+- Each person's connection, Tailscale or Tor, can be changed at any time on the camera: Settings, "People and permissions", "Change". Their phone gets the new address by itself; nothing to scan or link again. If the new way does not work there, it goes back to the one it had.
+- Low light has its own button on the picture: automatic, always or never, in blue when it is on. Automatic now also notices when the phone barely manages, and it works on phones that do not tell their exposure. The camera's settings say how much light there is.
 - Settings, "Nostr": your account shows its name and picture.
 
 ## 0.10.0

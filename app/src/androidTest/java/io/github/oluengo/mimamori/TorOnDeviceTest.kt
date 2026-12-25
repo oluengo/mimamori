@@ -147,6 +147,36 @@ class TorOnDeviceTest {
         onMain { live.stop() }
     }
 
+    /** The whole app as a viewer, with the camera behind. */
+    @Test fun changesTheWayOfSomebodyAlreadyLinked() {
+        Tor.pretend = true
+        val local = "ws://127.0.0.1:4869"
+        store.viewers = listOf(Peer(viewerKey, "Me", permissions = setOf(Permission.FULL)))
+        ActivityScenario.launch(MainActivity::class.java).use { waitFor("the service", 40) { CameraService.state.value.relayUp } }
+        store.updateAsked = true
+        store.mode = Mode.VIEWER
+        // It begins at an address that does not work, as if Tailscale was missing, and goes back.
+        store.cameras = listOf(Peer(Keys.publicKey(store.privateKey(Mode.CAMERA)).hex(), "Salon", "ws://127.0.0.1:9", other = local))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("the address that works", 60) { store.cameras.single().run { relay == local && other.isEmpty() } && CameraService.state.value.watching == 1 }
+
+            lateinit var people: CameraModel
+            onMain {
+                people = CameraModel(app)
+                people.change(store.viewers.single().copy(tor = true))
+            }
+            assertTrue(store.viewers.single().move != 0L)
+            waitFor("the viewer to come through Tor", 60) { Tor.isOnion(store.cameras.single().relay) && store.viewers.single().run { tor && move == 0L } }
+            waitFor("the live view there", 40) { CameraService.state.value.watching == 1 && store.cameras.single().other.isEmpty() }
+
+            // Back to Tailscale, which this phone does not have: it waits, and what there was still works.
+            onMain { people.change(store.viewers.single().copy(tor = false)) }
+            Thread.sleep(6000)
+            assertTrue(store.viewers.single().move != 0L && Tor.isOnion(store.cameras.single().relay))
+            assertEquals(1, CameraService.state.value.watching)
+        }
+    }
+
     @Test fun strangersGetNothing() {
         Tor.pretend = true
         store.viewers = listOf(Peer("c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5", "Other", tor = true))

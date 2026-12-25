@@ -106,7 +106,15 @@ class ViewerService : Service() {
     /** Opens and closes connections to match the linked cameras. */
     private fun update() {
         val cameras = store.cameras.associateBy { it.pubkey }
-        links.values.filter { cameras[it.peer.pubkey]?.relay != it.peer.relay }.forEach { leave(it) }
+        links.values.filter { cameras[it.peer.pubkey]?.relay != it.peer.relay }.forEach {
+            // The same camera at another address must not think that this phone has lost interest.
+            if (it.peer.pubkey in cameras) {
+                it.relay.close()
+                links.remove(it.peer.pubkey)
+            } else {
+                leave(it)
+            }
+        }
         cameras.values.filter { it.pubkey !in links }.forEach { open(it) }
         report()
     }

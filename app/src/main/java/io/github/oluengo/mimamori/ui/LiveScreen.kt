@@ -65,6 +65,7 @@ import io.github.oluengo.mimamori.clips.Recording
 import io.github.oluengo.mimamori.live.CameraStatus
 import io.github.oluengo.mimamori.live.LiveModel
 import io.github.oluengo.mimamori.live.LiveState
+import io.github.oluengo.mimamori.live.Night
 import io.github.oluengo.mimamori.live.RemoteState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -80,6 +81,7 @@ import java.util.Locale
 private val Watching = Color(0xFF4ADE80)
 private val Recorded = Color(0xFFFF4B45)
 private val Lit = Color(0xFFFFD43B)
+private val Moonlit = Color(0xFF8AB4FF)
 
 /** One camera, from side to side. [title] is only needed if nothing else says its name. */
 @Composable
@@ -120,7 +122,9 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: Strin
 @Composable
 private fun Top(title: String?, status: CameraStatus?, tor: Boolean, modifier: Modifier) {
     val recording = status != null && status.recording != Recording.NONE
-    if (title == null && !recording && !tor && status?.nightNow != true) return
+    // Who can change it has its button below.
+    val moon = status?.nightNow == true && !status.can.allows(Permission.NIGHT)
+    if (title == null && !recording && !tor && !moon) return
     Row(
         modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 30.dp),
@@ -130,7 +134,7 @@ private fun Top(title: String?, status: CameraStatus?, tor: Boolean, modifier: M
         Text(title.orEmpty(), Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Without the shield, this is what tells.
         if (title != null && status != null && !status.can.allows(Permission.WATCH)) StateDot(status)
-        if (status?.nightNow == true) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Color.White)
+        if (moon) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Moonlit)
         if (tor) Icon(painterResource(R.drawable.ic_onion), stringResource(R.string.by_tor), Modifier.size(18.dp), tint = Color.White)
         if (status != null && recording) RecordingTime(status.recordingSince)
     }
@@ -161,9 +165,10 @@ private fun Controls(model: LiveModel, live: LiveState, status: CameraStatus?, r
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val can = status?.can.orEmpty()
+    var toast by remember { mutableStateOf<Toast?>(null) }
     Row(
         modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .6f)))).padding(top = 44.dp, bottom = 6.dp),
-        Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         if (status == null || can.allows(Permission.WATCH)) {
             val armed = status?.armed == true
@@ -177,6 +182,18 @@ private fun Controls(model: LiveModel, live: LiveState, status: CameraStatus?, r
             val recording = status != null && status.recording != Recording.NONE
             Control(R.drawable.ic_record, R.drawable.ic_record_fill, stringResource(if (byHand) R.string.stop_recording else R.string.record), status != null, Recorded.takeIf { byHand || recording }) {
                 model.remote.record(!byHand)
+            }
+        }
+        if (status != null && can.allows(Permission.NIGHT)) {
+            // From automatic to always, never, and again. With color when it is asked for, or working by itself.
+            val next = Night.entries[(status.night.ordinal + 1) % Night.entries.size]
+            val name = stringResource(R.string.low_light)
+            val names = mapOf(Night.AUTO to R.string.automatic, Night.ON to R.string.always, Night.OFF to R.string.never).mapValues { stringResource(it.value) }
+            val on = status.night == Night.ON || status.nightNow
+            Control(R.drawable.ic_moon, R.drawable.ic_moon_fill, "$name: ${names[status.night]}", true, Moonlit.takeIf { on }) {
+                model.remote.set("night", next.name)
+                toast?.cancel()
+                toast = Toast.makeText(context, "$name: ${names[next]}", Toast.LENGTH_SHORT).also { it.show() }
             }
         }
         if (status?.hasTorch == true && can.allows(Permission.NIGHT)) {

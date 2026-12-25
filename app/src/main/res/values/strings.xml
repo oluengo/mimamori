@@ -296,4 +296,8 @@
     <string name="live_slow_tor">The camera does not answer through Tor. It may be off or without internet. Still trying.</string>
     <string name="by_tor">Connected through Tor</string>
     <string name="uses_tor">To reach the camera without Tailscale. Tor is inside the app and only runs while it is needed. It hides where each phone is.</string>
+    <string name="how_connects">How do they connect?</string>
+    <string name="change_note">Their phone changes by itself the next time they open Mimamori. Nothing to scan.</string>
+    <string name="will_change">Will change to %1$s when they open the app</string>
+    <string name="light_reading">Light now: %1$s</string>
 </resources>

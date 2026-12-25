@@ -7,6 +7,10 @@ data class Exposure(val timeNs: Long, val iso: Int) {
     val total get() = timeNs.toDouble() * iso
 }
 
+/** Also when the phone barely manages by stretching its own exposure, though the picture is not black. */
+private fun isDark(brightness: Float, automatic: Exposure?) =
+    brightness < NightControl.DARK || (brightness < NightControl.DIM && automatic != null && automatic.total >= NightControl.STRETCHED)
+
 /**
  * Decides when it is too dark for the phone's automatic exposure, and then how to expose: first
  * more time (fewer pictures per second), then more gain.
@@ -36,7 +40,7 @@ class NightControl(private val minTimeNs: Long, private val maxTimeNs: Long, pri
             exposure = null
             darkSince = 0
         } else if (current == null) {
-            if (brightness >= DARK && mode == Night.AUTO) {
+            if (!isDark(brightness, automatic) && mode == Night.AUTO) {
                 darkSince = 0
             } else {
                 if (darkSince == 0L) darkSince = now
@@ -78,6 +82,10 @@ class NightControl(private val minTimeNs: Long, private val maxTimeNs: Long, pri
         /** Asked for by hand, it has to show. */
         private const val BRIGHT = 135f
         const val DARK = 48f
+        const val DIM = 85f
+
+        /** A thirtieth of a second at ISO 1000. */
+        const val STRETCHED = 33_000_000.0 * 1000
         const val PATIENCE = 3000L
     }
 }
@@ -102,7 +110,7 @@ class NightAssist {
             return on
         }
         val change = when {
-            !on -> brightness < NightControl.DARK
+            !on -> isDark(brightness, automatic)
             limit != null && automatic != null -> automatic.total < limit!! / 2
             else -> brightness > 170
         }

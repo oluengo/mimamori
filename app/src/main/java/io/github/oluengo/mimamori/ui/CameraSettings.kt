@@ -87,6 +87,7 @@ fun PictureSettings(status: CameraStatus, set: SetCamera) {
         ) { set("night", it.name) }
         if (status.night != Night.OFF) Note(stringResource(if (status.nightNow) R.string.night_working else R.string.night_waiting), color = Palette.text)
         Note(stringResource(R.string.low_light_note))
+        if (status.light.isNotEmpty()) Note(stringResource(R.string.light_reading, status.light))
     }
 }
 

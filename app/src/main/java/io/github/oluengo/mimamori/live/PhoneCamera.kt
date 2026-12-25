@@ -64,6 +64,7 @@ class PhoneCamera(
     private val assist = NightAssist()
     private var ignored = 0
     private var wasNight = false
+    private var firstAt = 0L
 
     @SuppressLint("MissingPermission")
     fun start() {
@@ -257,6 +258,14 @@ class PhoneCamera(
         for (y in 0 until SAMPLE) for (x in 0 until SAMPLE) sum += picture.dataY.get(y * picture.strideY + x).toInt() and 0xff
         picture.release()
         val brightness = sum / (SAMPLE * SAMPLE).toFloat()
+        if (firstAt == 0L) firstAt = now
+        if (this.control != null && automatic == null && now - firstAt > 4000) {
+            // Without knowing how it exposes there is nothing to begin from.
+            Log.w("Mimamori", "Camera: it does not tell its exposure; using its automatic one")
+            this.control = null
+        }
+        val used = applied ?: automatic
+        reading = "${brightness.toInt()}/255" + if (used == null) "" else " · ${used.timeNs / 1_000_000} ms · ISO ${used.iso}"
         val control = control
         val before = control?.exposure to assist.on
         val on = if (control != null) control.update(now, night, brightness, automatic) != null else assist.update(now, night, brightness, automatic)
@@ -266,6 +275,10 @@ class PhoneCamera(
     }
 
     companion object {
+        /** Light of the last picture and how it was exposed, to know what happens in each phone. */
+        @Volatile var reading = ""
+            private set
+
         private const val SAMPLE = 32
         private const val LONGEST = 200_000_000L
         private const val HIGHEST_ISO = 6400
