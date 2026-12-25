@@ -147,7 +147,7 @@ class CameraService : Service() {
             }
         } else if (triedUpdate != release.version) {
             triedUpdate = release.version
-            alert(this, UPDATE_ID, getString(R.string.update_available, release.version))
+            alert(this, UPDATE_ID, getString(R.string.update_available, release.version, BuildConfig.VERSION_NAME))
         }
     }
 
