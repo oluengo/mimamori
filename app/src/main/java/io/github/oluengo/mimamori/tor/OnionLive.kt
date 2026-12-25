@@ -29,8 +29,10 @@ class OnionLive(
     private val onClosed: () -> Unit,
     onFrame: (VideoFrame) -> Unit,
 ) : ControlChannel {
-    /** They arrive on the connection's thread. */
-    @Volatile var onText: (String) -> Unit = {}
+    /** On the main thread, so that nothing is said before [onReady]. */
+    var onText: (String) -> Unit = {}
+
+    /** On the connection's thread. */
     @Volatile var onBytes: (ByteArray) -> Unit = {}
 
     @Volatile private var open = false
@@ -70,7 +72,7 @@ class OnionLive(
     }
 
     private fun receive(webSocket: WebSocket, text: String) {
-        if (text.startsWith("{")) return onText(text)
+        if (text.startsWith("{")) return WebRtc.onMain { if (!closed) onText(text) }
         val message = runCatching { Json.parseToJsonElement(text).jsonArray.map { it.jsonPrimitive.content } }.getOrNull() ?: return
         when (message.firstOrNull()) {
             "AUTH" -> {

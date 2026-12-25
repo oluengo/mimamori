@@ -173,7 +173,7 @@ class RemoteCamera(app: Application) {
     /** Through Tor; the camera has already let this phone in. */
     fun attach(live: OnionLive) {
         channel = live
-        live.onText = { WebRtc.onMain { if (channel === live) receive(it) } }
+        live.onText = ::receive
         live.onBytes = ::receivePiece
         opened()
     }
