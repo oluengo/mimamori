@@ -131,6 +131,8 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val batch = remember { ClipBatch(context, scope) }
+    // Each page begins at its top, and the index stays where it was.
+    val indexScroll = rememberScrollState()
     var choosingZone by rememberSaveable { mutableStateOf(false) }
 
     // A notification was tapped.
@@ -208,7 +210,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
                     key(it.peer.pubkey) { LiveTab(it.model, it.live, it.remote, it.name.takeIf { cameras.size == 1 }, choosingZone) { choosingZone = false } }
                 } ?: Mosaic(shown) { chosen = it.peer.pubkey }
                 Tab.CLIPS -> ClipsTab(shown.filter { it.seesClips }.map { ClipSource(it.model.remote, it.name, it.remote) }, batch)
-                Tab.SETTINGS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Tab.SETTINGS -> Column(Modifier.fillMaxSize().verticalScroll(if (page == null) indexScroll else key(page) { rememberScrollState() }), Arrangement.spacedBy(12.dp)) {
                     when (page) {
                         null -> Index(cameras, account) { page = it }
                         CAMERAS -> CameraList(cameras, viewer::add, onChangeMode) { page = it }

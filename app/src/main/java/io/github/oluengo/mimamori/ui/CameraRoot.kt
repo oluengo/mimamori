@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -258,10 +259,12 @@ private fun CameraSettingsPages(page: Page, service: ServiceState, store: Store,
             delay(1000)
         }
     }
+    // Each page begins at its top, and the index stays where it was.
+    val indexScroll = rememberScrollState()
     val set: SetCamera = { key, value -> CameraService.current?.setOwn(key, value) }
     Column(Modifier.fillMaxSize().background(Palette.background).safeDrawingPadding()) {
         PageHeader(stringResource(page.title), back)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(if (page == Page.INDEX) indexScroll else key(page) { rememberScrollState() }).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
             val current = status
             when (page) {
                 Page.CAMERA -> ThisCamera(current, set, service, onToggle, onChangeMode)
