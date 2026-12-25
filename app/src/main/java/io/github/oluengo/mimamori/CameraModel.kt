@@ -58,7 +58,8 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     fun start() {
         if (relays != null) return
-        _state.update { it.copy(viewers = store.viewers) }
+        // As last time; without Tailscale, only Tor can be.
+        _state.update { it.copy(viewers = store.viewers, tor = store.pairTor || Tailscale.address() == null) }
         relays = CameraRelays(
             privateKey = privateKey,
             filter = { Pairing.filter(publicKey) },
@@ -96,6 +97,7 @@ class CameraModel(app: Application) : AndroidViewModel(app) {
 
     /** How the next person will connect. */
     fun choose(tor: Boolean) {
+        store.pairTor = tor
         _state.update { it.copy(tor = tor, qr = null) }
         relays?.setTor(tor)
         showCode()

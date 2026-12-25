@@ -7,8 +7,11 @@ import android.content.ServiceConnection
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import io.github.oluengo.mimamori.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.freehaven.tor.control.TorControlConnection
@@ -32,6 +36,9 @@ import java.util.concurrent.TimeUnit
  * woken up, because it does not like to start twice in the same process. Main thread.
  */
 object Tor {
+    /** Something Tor, or a connection through it, has done. */
+    data class Step(val at: Long, @StringRes val text: Int, val detail: String, val bad: Boolean)
+
     lateinit var app: Context
 
     /** By number: by name it would be the IPv6 one, where nobody listens. */
@@ -50,6 +57,22 @@ object Tor {
     /** Connected to the Tor network. */
     val ready = _ready.asStateFlow()
 
+    private val _percent = MutableStateFlow(0)
+
+    /** How far it is from being ready. */
+    val percent = _percent.asStateFlow()
+
+    private val _steps = MutableStateFlow(emptyList<Step>())
+
+    /** The latest ones, to show them. Only in memory, and without addresses or keys. */
+    val steps = _steps.asStateFlow()
+
+    /** From any thread. The same thing again takes the place of the last one. */
+    fun note(@StringRes text: Int, detail: String = "", bad: Boolean = false) = _steps.update { before ->
+        val kept = if (before.lastOrNull()?.text == text) before.dropLast(1) else before
+        kept.takeLast(30) + Step(System.currentTimeMillis(), text, detail, bad)
+    }
+
     /** For the device tests: .onion addresses are this same phone, without Tor. */
     @VisibleForTesting var pretend = false
 
@@ -61,13 +84,16 @@ object Tor {
         sleeping?.cancel()
         sleeping = null
         if (pretend) {
+            _percent.value = 100
             _ready.value = true
+            note(R.string.tor_on)
             return
         }
         if (!bound) {
             start()
         } else if (asleep) {
             asleep = false
+            note(R.string.tor_wakes)
             scope.launch { control { it.setConf("DisableNetwork", "0") } }
         }
     }
@@ -117,14 +143,34 @@ object Tor {
         }
         app.bindService(Intent(app, TorService::class.java), connection, Context.BIND_AUTO_CREATE)
         starting = scope.launch {
+            note(R.string.tor_starts)
+            var movedAt = SystemClock.elapsedRealtime()
             while (true) {
                 val phase = control { it.getInfo("status/bootstrap-phase") }.orEmpty()
-                if ("PROGRESS=100" in phase && TorService.socksPort > 0) break
-                delay(500)
+                val percent = phase.substringAfter("PROGRESS=", "").takeWhile(Char::isDigit).toIntOrNull() ?: 0
+                if (percent != _percent.value) {
+                    movedAt = SystemClock.elapsedRealtime()
+                    _percent.value = percent
+                    if (percent < 100) note(phaseText(percent), "$percent %")
+                }
+                if (percent == 100 && TorService.socksPort > 0) break
+                if (SystemClock.elapsedRealtime() - movedAt > 40_000) {
+                    movedAt = SystemClock.elapsedRealtime()
+                    note(R.string.tor_stuck, phase.substringAfter("REASON=", "").substringBefore(' '), bad = true)
+                }
+                delay(400)
             }
             _ready.value = true
+            note(R.string.tor_on)
             watchNetwork()
         }
+    }
+
+    private fun phaseText(percent: Int) = when {
+        percent < 14 -> R.string.tor_looking
+        percent < 30 -> R.string.tor_entering
+        percent < 75 -> R.string.tor_map
+        else -> R.string.tor_path
     }
 
     /** From wifi to mobile data, for example: its connections would take long to notice. */
@@ -134,9 +180,12 @@ object Tor {
                 scope.launch {
                     val changed = this@Tor.network != null && this@Tor.network != network
                     this@Tor.network = network
-                    if (changed && !asleep) control {
-                        it.setConf("DisableNetwork", "1")
-                        it.setConf("DisableNetwork", "0")
+                    if (changed && !asleep) {
+                        note(R.string.tor_network)
+                        control {
+                            it.setConf("DisableNetwork", "1")
+                            it.setConf("DisableNetwork", "0")
+                        }
                     }
                 }
             }

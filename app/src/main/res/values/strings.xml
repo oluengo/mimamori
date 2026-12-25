@@ -290,8 +290,6 @@
     <string name="with_tor_note">Nothing else to install. It only leads to this camera. The video goes a little slower.</string>
     <string name="with_tailscale_note">Faster. It needs Tailscale on both phones.</string>
     <string name="share_tor_note">Send the code to the other person and leave this screen open until you approve them.</string>
-    <string name="tor_starting">Starting Tor… It may take a minute.</string>
-    <string name="tor_up">Tor connected</string>
     <string name="connecting_tor">Connecting through Tor…\nIt may take a few seconds.</string>
     <string name="live_slow_tor">The camera does not answer through Tor. It may be off or without internet. Still trying.</string>
     <string name="by_tor">Connected through Tor</string>
@@ -300,4 +298,21 @@
     <string name="change_note">Their phone changes by itself the next time they open Mimamori. Nothing to scan.</string>
     <string name="will_change">Will change to %1$s when they open the app</string>
     <string name="light_reading">Light now: %1$s</string>
+    <string name="tor_on">Tor on</string>
+    <string name="tor_starts">Starting Tor</string>
+    <string name="tor_wakes">Waking Tor up</string>
+    <string name="tor_looking">Looking for the Tor network</string>
+    <string name="tor_entering">Entering the network</string>
+    <string name="tor_map">Downloading its map</string>
+    <string name="tor_path">Opening a path</string>
+    <string name="tor_stuck">No progress. This network may block Tor: try another one</string>
+    <string name="tor_network">The network has changed; reconnecting</string>
+    <string name="tor_publishing">Announcing this camera’s address</string>
+    <string name="tor_published">Address ready. It may take a minute to be found</string>
+    <string name="tor_searching">Looking for the camera</string>
+    <string name="tor_found">Camera found</string>
+    <string name="tor_inside">The camera lets this phone in</string>
+    <string name="tor_no_answer">No answer; trying again</string>
+    <string name="tor_viewer">Viewer connected</string>
+    <string name="was_tailscale">This code is for Tailscale. To use Tor, choose Tor on the camera and scan that other code.</string>
 </resources>

@@ -105,9 +105,11 @@ private fun ColumnScope.Waiting(state: ViewerState.Waiting, onCancel: () -> Unit
         Title(stringResource(R.string.wait_title), 18, TextAlign.Center)
         Note(stringResource(R.string.wait_text), align = TextAlign.Center)
         when {
-            !state.relayDown -> Unit
-            state.tor -> Note(stringResource(R.string.connecting_tor), color = Palette.text, align = TextAlign.Center)
-            else -> Note(stringResource(R.string.viewer_relay_down), color = Palette.danger, align = TextAlign.Center)
+            state.tor -> TorConsole()
+            state.relayDown -> {
+                Note(stringResource(R.string.viewer_relay_down), color = Palette.danger, align = TextAlign.Center)
+                Note(stringResource(R.string.was_tailscale), align = TextAlign.Center)
+            }
         }
         state.refused?.let { Note(refusedText(it), color = Palette.danger, align = TextAlign.Center) }
     }

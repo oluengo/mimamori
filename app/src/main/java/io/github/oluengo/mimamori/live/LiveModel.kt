@@ -9,6 +9,7 @@ import io.github.oluengo.mimamori.Message
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.Pairing
 import io.github.oluengo.mimamori.Peer
+import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
@@ -181,6 +182,7 @@ class LiveModel(app: Application) : AndroidViewModel(app) {
     private fun knock() {
         val to = camera ?: return
         if (onion != null || !Tor.ready.value) return
+        Tor.note(R.string.tor_searching)
         lateinit var next: OnionLive
         fun ifCurrent(action: () -> Unit) {
             if (onion === next) action()

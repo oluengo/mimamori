@@ -2,6 +2,7 @@ package io.github.oluengo.mimamori.nostr
 
 import android.os.Handler
 import android.os.Looper
+import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.tor.Tor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -59,6 +60,7 @@ class Relay(
                 return
             }
         }
+        if (onion) Tor.note(R.string.tor_searching)
         socket = (if (onion) Tor.over(client) else client).newWebSocket(request, listener)
     }
 
@@ -99,6 +101,7 @@ class Relay(
     private val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) = post(webSocket) {
             failures = 0
+            if (onion) Tor.note(R.string.tor_found)
             subscribe()
             onConnected(true)
         }
@@ -124,7 +127,10 @@ class Relay(
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = retry(webSocket)
 
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = retry(webSocket)
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            if (onion && !closed && webSocket === socket) Tor.note(R.string.tor_no_answer, t.message.orEmpty().take(60), bad = true)
+            retry(webSocket)
+        }
     }
 
     /** NIP-42: identify ourselves and ask again. */

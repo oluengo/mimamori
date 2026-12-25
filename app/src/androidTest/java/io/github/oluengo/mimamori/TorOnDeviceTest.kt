@@ -70,6 +70,7 @@ class TorOnDeviceTest {
         CameraService.stop(app)
         waitFor("the service to stop", 40) { !CameraService.state.value.running }
         store.mode = null
+        store.pairTor = false
         store.viewers = emptyList()
         store.cameras = emptyList()
         Thread.sleep(500)
@@ -87,7 +88,8 @@ class TorOnDeviceTest {
             viewer = ViewerModel(app)
         }
         waitFor("the address") { camera.state.value.qr != null }
-        assertTrue(Onion.address.value!!.contains(".onion"))
+        assertTrue(Onion.address.value!!.contains(".onion") && store.pairTor)
+        assertTrue("${Tor.steps.value}", Tor.steps.value.any { it.text == R.string.tor_on })
         onMain { viewer.connect(camera.state.value.qr!!) }
         waitFor("the request") { camera.state.value.request != null }
         assertEquals((viewer.state.value as ViewerState.Waiting).code, camera.state.value.request!!.code)

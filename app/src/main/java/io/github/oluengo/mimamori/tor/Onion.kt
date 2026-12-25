@@ -1,6 +1,7 @@
 package io.github.oluengo.mimamori.tor
 
 import io.github.oluengo.mimamori.Mode
+import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.hex
@@ -42,9 +43,11 @@ object Onion {
                 show("camera.onion:${next.port}")
                 return@launch
             }
+            Tor.note(R.string.tor_publishing)
             while (true) {
                 publish(store, next.port)?.let {
                     show(it)
+                    Tor.note(R.string.tor_published)
                     return@launch
                 }
                 delay(3000)

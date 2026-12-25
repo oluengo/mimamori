@@ -111,6 +111,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notify", false)
         set(value) = prefs.edit().putBoolean("notify", value).apply()
 
+    /** The camera asked last time for a code for Tor. */
+    var pairTor: Boolean
+        get() = prefs.getBoolean("pair_tor", false)
+        set(value) = prefs.edit().putBoolean("pair_tor", value).apply()
+
     /** Whether the block of Mimamori's own settings was left open. */
     var ownOpen: Boolean
         get() = prefs.getBoolean("own_open", false)

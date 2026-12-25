@@ -131,8 +131,12 @@ private fun Code(qr: String?, tor: Boolean, onTor: (Boolean) -> Unit) = Card {
         Segments(listOf(false, true).map { it to wayName(it) }, tor, onTor)
         Note(stringResource(if (tor) R.string.with_tor_note else R.string.with_tailscale_note), Modifier.fillMaxWidth())
         if (qr == null) {
-            Note(stringResource(if (tor) R.string.tor_starting else R.string.no_tailscale), color = if (tor) Palette.text else Palette.danger)
+            if (tor) TorConsole() else Note(stringResource(R.string.no_tailscale), color = Palette.danger)
         } else {
+            if (tor) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Onion(true, 20.dp, dark = false)
+                Text(stringResource(R.string.tor_on), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
             Qr(qr)
             Note(stringResource(R.string.pair_scan_hint), align = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

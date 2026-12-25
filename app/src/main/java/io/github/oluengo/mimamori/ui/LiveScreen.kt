@@ -102,9 +102,9 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: Strin
                     }
                 }
             }
-            if (!live.live) Problem(live)
+            if (!live.live) Problem(live, console = true)
             if (!zone) {
-                Top(title, status, live.tor, Modifier.align(Alignment.TopCenter))
+                Top(title, status, live, Modifier.align(Alignment.TopCenter))
                 Controls(model, live, status, renderer, Modifier.align(Alignment.BottomCenter))
             }
         }
@@ -120,23 +120,29 @@ fun LiveTab(model: LiveModel, live: LiveState, remote: RemoteState, title: Strin
 
 /** The name, and what the camera is doing. */
 @Composable
-private fun Top(title: String?, status: CameraStatus?, tor: Boolean, modifier: Modifier) {
+private fun Top(title: String?, status: CameraStatus?, live: LiveState, modifier: Modifier) {
+    var console by remember { mutableStateOf(false) }
+    val tor = live.tor && !live.denied
     val recording = status != null && status.recording != Recording.NONE
     // Who can change it has its button below.
     val moon = status?.nightNow == true && !status.can.allows(Permission.NIGHT)
     if (title == null && !recording && !tor && !moon) return
-    Row(
-        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
-            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 30.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Text(title.orEmpty(), Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // Without the shield, this is what tells.
-        if (title != null && status != null && !status.can.allows(Permission.WATCH)) StateDot(status)
-        if (moon) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Moonlit)
-        if (tor) Icon(painterResource(R.drawable.ic_onion), stringResource(R.string.by_tor), Modifier.size(18.dp), tint = Color.White)
-        if (status != null && recording) RecordingTime(status.recordingSince)
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
+                .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 30.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Text(title.orEmpty(), Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Without the shield, this is what tells.
+            if (title != null && status != null && !status.can.allows(Permission.WATCH)) StateDot(status)
+            if (moon) Icon(painterResource(R.drawable.ic_moon), stringResource(R.string.low_light), Modifier.size(18.dp), tint = Moonlit)
+            // With color once the picture arrives; touching it tells more.
+            if (tor) Onion(live.live, 22.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { console = !console }, label = stringResource(R.string.by_tor))
+            if (status != null && recording) RecordingTime(status.recordingSince)
+        }
+        if (tor && live.live && console) TorConsole(Modifier.padding(horizontal = 16.dp).alpha(.92f))
     }
 }
 
@@ -240,7 +246,7 @@ fun BoxScope.Tile(model: LiveModel, live: LiveState, remote: RemoteState, name: 
         Picture(model) {}
         if (live.live) remote.motion?.let { Moving(it) }
     }
-    if (!live.live) Problem(live)
+    if (!live.live) Problem(live, console = false)
     val status = remote.status?.takeIf { remote.connected && live.live }
     val title = if (status?.nightNow == true) name + " · " + stringResource(R.string.low_light) else name
     Text(title, Modifier.align(Alignment.BottomStart).padding(8.dp).tag(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -258,7 +264,7 @@ fun Flash(model: LiveModel, live: LiveState, remote: RemoteState, name: String, 
 }
 
 @Composable
-private fun Problem(state: LiveState) {
+private fun Problem(state: LiveState, console: Boolean) {
     val refused = state.refused
     val text = when {
         state.denied -> stringResource(R.string.live_denied)
@@ -270,7 +276,10 @@ private fun Problem(state: LiveState) {
     }
     // Covers the last picture, so an old one is never taken for live.
     Box(Modifier.fillMaxSize().background(Palette.dark).padding(24.dp), Alignment.Center) {
-        Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+        Column(Modifier, Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+            if (state.tor && !state.denied && console) TorConsole()
+        }
     }
 }
 

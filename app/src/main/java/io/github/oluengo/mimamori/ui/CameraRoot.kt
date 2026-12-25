@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -217,7 +219,17 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
         // Only if somebody comes that way.
         if (service.running && remember(service) { store.viewers.any { it.tor } }) {
             val onion by Onion.address.collectAsStateWithLifecycle()
-            Health(onion != null, stringResource(if (onion != null) R.string.tor_up else R.string.tor_starting))
+            var console by remember { mutableStateOf(false) }
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { console = !console },
+                Arrangement.spacedBy(8.dp),
+                Alignment.CenterVertically,
+            ) {
+                Onion(onion != null, 18.dp, dark = false)
+                Text(torText(), color = Palette.muted, fontSize = 13.sp)
+            }
+            // While it starts, without asking.
+            if (console || onion == null) TorConsole()
         }
         // Unless everybody comes through Tor.
         hasTailscale?.takeIf { it || store.viewers.isEmpty() || store.viewers.any { viewer -> !viewer.tor } }?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }

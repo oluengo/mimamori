@@ -291,8 +291,6 @@
     <string name="with_tor_note">No tiene que instalar nada más. Llega solo a esta cámara. El vídeo va un poco más lento.</string>
     <string name="with_tailscale_note">Más rápido. Necesita Tailscale en los dos móviles.</string>
     <string name="share_tor_note">Envía el código a la otra persona y deja esta pantalla abierta hasta aprobarla.</string>
-    <string name="tor_starting">Arrancando Tor… Puede tardar un minuto.</string>
-    <string name="tor_up">Tor conectado</string>
     <string name="connecting_tor">Conectando por Tor…\nPuede tardar unos segundos.</string>
     <string name="live_slow_tor">La cámara no responde por Tor. Puede estar apagada o sin internet. Sigo probando.</string>
     <string name="by_tor">Conexión por Tor</string>
@@ -301,4 +299,21 @@
     <string name="change_note">Su móvil cambia solo la próxima vez que abra Mimamori. No hay que escanear nada.</string>
     <string name="will_change">Pasará a %1$s cuando abra la app</string>
     <string name="light_reading">Luz ahora: %1$s</string>
+    <string name="tor_on">Tor activado</string>
+    <string name="tor_starts">Arrancando Tor</string>
+    <string name="tor_wakes">Despertando Tor</string>
+    <string name="tor_looking">Buscando la red Tor</string>
+    <string name="tor_entering">Entrando en la red</string>
+    <string name="tor_map">Descargando su mapa</string>
+    <string name="tor_path">Abriendo un camino</string>
+    <string name="tor_stuck">No avanza. Puede que esta red bloquee Tor: prueba con otra</string>
+    <string name="tor_network">Ha cambiado la red; reconectando</string>
+    <string name="tor_publishing">Anunciando la dirección de esta cámara</string>
+    <string name="tor_published">Dirección lista. Puede tardar un minuto en encontrarse</string>
+    <string name="tor_searching">Buscando la cámara</string>
+    <string name="tor_found">Cámara encontrada</string>
+    <string name="tor_inside">La cámara deja entrar a este móvil</string>
+    <string name="tor_no_answer">No responde; lo vuelvo a intentar</string>
+    <string name="tor_viewer">Visor conectado</string>
+    <string name="was_tailscale">Este código es de Tailscale. Para ir por Tor, elige Tor en la cámara y escanea ese otro código.</string>
 </resources>

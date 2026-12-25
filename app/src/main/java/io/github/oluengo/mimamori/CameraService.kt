@@ -25,6 +25,7 @@ import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.unhex
 import io.github.oluengo.mimamori.tor.Onion
+import io.github.oluengo.mimamori.tor.Tor
 import io.github.oluengo.mimamori.ui.Appearance
 import io.github.oluengo.mimamori.update.Updater
 import kotlinx.coroutines.CoroutineScope
@@ -165,7 +166,9 @@ class CameraService : Service() {
             // Also for who is leaving Tor, until it has.
             it.setTor(store.viewers.any { viewer -> viewer.tor || viewer.move != 0L })
             Onion.server?.onLive = { viewer, connection ->
-                if (store.viewers.any { it.pubkey == viewer }) {
+                val known = store.viewers.find { it.pubkey == viewer }
+                if (known != null) {
+                    Tor.note(R.string.tor_viewer, known.name)
                     arrived(viewer, tor = true)
                     streamer?.start(viewer, connection) ?: connection.close()
                 } else {

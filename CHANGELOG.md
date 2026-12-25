@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Tor tells what it is doing, step by step, wherever something waits for it: the live view, linking, and the camera's screen. The onion is amber while it connects and purple when it is on; touch it to see the steps.
+- The code to add somebody remembers whether it was for Tailscale or Tor, and is for Tor if Tailscale is off. If a viewer scans the Tailscale one and cannot connect, it says so.
+
 ## 0.10.1
 
 Update both phones.

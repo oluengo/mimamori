@@ -1,5 +1,6 @@
 package io.github.oluengo.mimamori.tor
 
+import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.live.ControlChannel
 import io.github.oluengo.mimamori.live.WebRtc
 import io.github.oluengo.mimamori.nostr.Event
@@ -41,6 +42,8 @@ class OnionLive(
     private val socket: WebSocket = Tor.over(Relay.client).newWebSocket(
         Request.Builder().url(url.trimEnd('/') + "/live").build(),
         object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) = Tor.note(R.string.tor_found)
+
             override fun onMessage(webSocket: WebSocket, text: String) = receive(webSocket, text)
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
@@ -60,13 +63,14 @@ class OnionLive(
                 webSocket.close(1000, null)
             }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost()
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost("")
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost()
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(t.message.orEmpty())
         },
     )
 
-    private fun lost() {
+    private fun lost(reason: String) {
+        if (!closed) Tor.note(R.string.tor_no_answer, reason.take(60), bad = true)
         open = false
         WebRtc.onMain { if (!closed) onClosed() }
     }
@@ -81,6 +85,7 @@ class OnionLive(
             }
             "READY" -> {
                 open = true
+                Tor.note(R.string.tor_inside)
                 WebRtc.onMain { if (!closed) onReady() }
             }
             "DENIED" -> WebRtc.onMain { if (!closed) onDenied() }

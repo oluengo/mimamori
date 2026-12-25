@@ -291,8 +291,6 @@
     <string name="with_tor_note">No ha d’instal·lar res més. Només arriba a aquesta càmera. El vídeo va una mica més lent.</string>
     <string name="with_tailscale_note">Més ràpid. Necessita Tailscale als dos mòbils.</string>
     <string name="share_tor_note">Envia el codi a l’altra persona i deixa aquesta pantalla oberta fins que l’aprovis.</string>
-    <string name="tor_starting">Engegant Tor… Pot trigar un minut.</string>
-    <string name="tor_up">Tor connectat</string>
     <string name="connecting_tor">Connectant per Tor…\nPot trigar uns segons.</string>
     <string name="live_slow_tor">La càmera no respon per Tor. Pot estar apagada o sense internet. Continuo provant.</string>
     <string name="by_tor">Connexió per Tor</string>
@@ -301,4 +299,21 @@
     <string name="change_note">El seu mòbil canvia sol la propera vegada que obri Mimamori. No cal escanejar res.</string>
     <string name="will_change">Passarà a %1$s quan obri l’app</string>
     <string name="light_reading">Llum ara: %1$s</string>
+    <string name="tor_on">Tor activat</string>
+    <string name="tor_starts">Engegant Tor</string>
+    <string name="tor_wakes">Despertant Tor</string>
+    <string name="tor_looking">Buscant la xarxa Tor</string>
+    <string name="tor_entering">Entrant a la xarxa</string>
+    <string name="tor_map">Descarregant el seu mapa</string>
+    <string name="tor_path">Obrint un camí</string>
+    <string name="tor_stuck">No avança. Potser aquesta xarxa bloqueja Tor: prova’n una altra</string>
+    <string name="tor_network">Ha canviat la xarxa; reconnectant</string>
+    <string name="tor_publishing">Anunciant l’adreça d’aquesta càmera</string>
+    <string name="tor_published">Adreça a punt. Pot trigar un minut a trobar-se</string>
+    <string name="tor_searching">Buscant la càmera</string>
+    <string name="tor_found">Càmera trobada</string>
+    <string name="tor_inside">La càmera deixa entrar aquest mòbil</string>
+    <string name="tor_no_answer">No respon; ho torno a provar</string>
+    <string name="tor_viewer">Visor connectat</string>
+    <string name="was_tailscale">Aquest codi és de Tailscale. Per anar per Tor, tria Tor a la càmera i escaneja aquell altre codi.</string>
 </resources>
