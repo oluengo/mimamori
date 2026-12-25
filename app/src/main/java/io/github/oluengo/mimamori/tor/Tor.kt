@@ -34,6 +34,8 @@ import java.util.concurrent.TimeUnit
 object Tor {
     lateinit var app: Context
 
+    /** By number: by name it would be the IPv6 one, where nobody listens. */
+    private val here = InetAddress.getByName("127.0.0.1")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val users = mutableSetOf<Any>()
     private var service: TorService? = null
@@ -72,10 +74,14 @@ object Tor {
 
     fun leave(who: Any) {
         if (!users.remove(who) || users.isNotEmpty()) return
+        if (pretend) {
+            _ready.value = false
+            return
+        }
         // Going from one screen to another should not make it begin again.
         sleeping = scope.launch {
             delay(60_000)
-            if (!pretend && _ready.value) {
+            if (_ready.value) {
                 asleep = true
                 control { it.setConf("DisableNetwork", "1") }
             }
@@ -86,8 +92,8 @@ object Tor {
     fun over(base: OkHttpClient): OkHttpClient {
         val client = base.newBuilder().connectTimeout(60, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
         // The name must be resolved by Tor: with a SOCKS proxy it is passed as it is.
-        if (pretend) client.dns(object : Dns { override fun lookup(hostname: String) = listOf(InetAddress.getLoopbackAddress()) })
-        else client.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), TorService.socksPort)))
+        if (pretend) client.dns(object : Dns { override fun lookup(hostname: String) = listOf(here) })
+        else client.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(here, TorService.socksPort)))
         return client.build()
     }
 
