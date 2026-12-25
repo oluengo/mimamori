@@ -3,6 +3,7 @@ package io.github.oluengo.mimamori
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -60,6 +61,8 @@ class SettingsOnDeviceTest {
             all += node
             for (i in 0 until node.childCount) add(node.getChild(i))
         }
+        // What was on screen before scrolling stays in its memory otherwise.
+        if (Build.VERSION.SDK_INT >= 34) ui.clearCache()
         add(ui.rootInActiveWindow)
         return all
     }
@@ -79,8 +82,9 @@ class SettingsOnDeviceTest {
     }
 
     private fun scroll() {
-        nodes().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        Thread.sleep(700)
+        val size = app.resources.displayMetrics
+        ui.executeShellCommand("input swipe ${size.widthPixels / 2} ${size.heightPixels * 3 / 4} ${size.widthPixels / 2} ${size.heightPixels / 4} 300").close()
+        Thread.sleep(1500)
     }
 
     private fun tap(text: String) {
