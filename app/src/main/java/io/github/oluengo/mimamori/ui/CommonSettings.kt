@@ -19,10 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -142,7 +142,8 @@ fun GeneralPage() {
 fun PrivacyPage(mode: Mode) {
     val context = LocalContext.current
     val store = remember { Store(context.applicationContext) }
-    val tailscale by produceState(false) { value = withContext(Dispatchers.IO) { Tailscale.address() != null } }
+    var tailscale by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { tailscale = withContext(Dispatchers.IO) { Tailscale.address() != null } }
     val relays = when (mode) {
         Mode.CAMERA -> store.web || store.viewers.any { it.alerts.isNotEmpty() }
         Mode.VIEWER -> store.account != null

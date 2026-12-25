@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -93,7 +92,8 @@ fun NostrPage(model: AccountModel, relays: List<Pair<String, String>>, onLeave: 
         }
     }
 
-    val own by produceState<Pair<List<String>?, List<String>?>?>(null, account.pubkey) { value = Net.outbox(account.pubkey) to Net.inbox(account.pubkey) }
+    var own by remember { mutableStateOf<Pair<List<String>?, List<String>?>?>(null) }
+    LaunchedEffect(account.pubkey) { own = Net.outbox(account.pubkey) to Net.inbox(account.pubkey) }
     Section(stringResource(R.string.relays)) {
         relays.forEach { (camera, address) -> RelayLine("Citrine · $camera", address) }
         val none = stringResource(if (own == null) R.string.wait else R.string.no_relays)
