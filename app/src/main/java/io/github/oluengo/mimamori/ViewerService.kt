@@ -37,6 +37,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** How the test of the notifications goes. */
+enum class NoticeTest { WAITING, ARRIVED, FAILED }
+
 /** Listens to the linked cameras with the app closed, and shows a notification when something moves. */
 class ViewerService : Service() {
     private class Link(val peer: Peer, val relay: Relay) {
@@ -86,6 +89,7 @@ class ViewerService : Service() {
         }
         begin()
         update()
+        current = this
         return START_STICKY
     }
 
@@ -165,6 +169,12 @@ class ViewerService : Service() {
                 link.waiting = false
                 report()
             }
+            Pairing.NOTIFY_TEST -> if (message.nonce == testing) {
+                stayAwake()
+                testing = ""
+                _test.value = NoticeTest.ARRIVED
+                show(link.peer.pubkey, TEST_ID, getString(R.string.notify_test_title, message.name), getString(R.string.notify_test_text), System.currentTimeMillis())
+            }
             Pairing.MOTION -> {
                 stayAwake()
                 send(link, Pairing.MOTION_SEEN, message.nonce)
@@ -200,13 +210,33 @@ class ViewerService : Service() {
         _connected.value = links.values.filter { it.up && !it.waiting }.map { it.peer.pubkey }.toSet()
     }
 
-    private fun moved(camera: String, name: String, at: Long) {
+    private var testing = ""
+
+    /** Goes to the cameras and back, as a real one. The first answer is enough. */
+    private fun tryIt() {
+        val nonce = randomBytes(16).hex()
+        testing = nonce
+        _test.value = NoticeTest.WAITING
+        links.values.filter { it.up }.forEach { send(it, Pairing.NOTIFY_TEST, nonce) }
+        scope.launch {
+            delay(TEST_WAIT + 15_000)
+            if (testing == nonce) {
+                testing = ""
+                _test.value = NoticeTest.FAILED
+            }
+        }
+    }
+
+    private fun moved(camera: String, name: String, at: Long) =
+        show(camera, MOTION_ID, getString(R.string.motion_in, name), Dates.shortDay(this, at) + " · " + Dates.time(this, at), at)
+
+    private fun show(camera: String, id: Int, title: String, text: String, at: Long) {
         channel(MOTION_CHANNEL, R.string.motion, NotificationManager.IMPORTANCE_HIGH)
         val open = Intent(this, MainActivity::class.java).putExtra(MainActivity.CAMERA, camera)
         val notification = NotificationCompat.Builder(this, MOTION_CHANNEL)
             .setSmallIcon(R.drawable.ic_viewer)
-            .setContentTitle(getString(R.string.motion_in, name))
-            .setContentText(Dates.shortDay(this, at) + " · " + Dates.time(this, at))
+            .setContentTitle(title)
+            .setContentText(text)
             .setWhen(at)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(
@@ -214,7 +244,7 @@ class ViewerService : Service() {
             )
             .setAutoCancel(true)
             .build()
-        getSystemService(NotificationManager::class.java).notify(camera, MOTION_ID, notification)
+        getSystemService(NotificationManager::class.java).notify(camera, id, notification)
     }
 
     /** Android asks for it while the app listens. */
@@ -243,6 +273,8 @@ class ViewerService : Service() {
             alarms.cancel(ticking)
         }
         scope.cancel()
+        if (current === this) current = null
+        _test.value = null
         _connected.value = emptySet()
         super.onDestroy()
     }
@@ -251,6 +283,18 @@ class ViewerService : Service() {
         // The camera's service uses the first ones.
         private const val RUNNING_ID = 11
         const val MOTION_ID = 12
+        const val TEST_ID = 13
+
+        /** How long the camera waits before answering a test. */
+        const val TEST_WAIT = 5000L
+        private var current: ViewerService? = null
+        private val _test = MutableStateFlow<NoticeTest?>(null)
+        val test = _test.asStateFlow()
+
+        fun tryIt() {
+            current?.tryIt()
+        }
+
         private const val RUNNING_CHANNEL = "viewer"
         private const val MOTION_CHANNEL = "motion"
         private const val TICK = "io.github.oluengo.mimamori.TICK"

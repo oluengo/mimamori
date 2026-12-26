@@ -157,7 +157,13 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
     if (tab == Tab.CLIPS && !seesClips) tab = Tab.LIVE
 
     val alerts = cameras.filter { it.seesClips }.map {
-        AlertSource(it.peer.pubkey, it.name, it.status?.alerts, it.remote.alertSent, it.model.remote::alerts, it.model.remote::testAlert)
+        AlertSource(it.peer.pubkey, it.name, it.status?.alerts, it.remote.alertSent, it.remote.alertRefused, it.model.remote::alerts, it.model.remote::testAlert)
+    }
+
+    if (seesClips) OfferNotices {
+        // There, the battery and the test.
+        tab = Tab.SETTINGS
+        page = ALERTS
     }
 
     val view = LocalView.current

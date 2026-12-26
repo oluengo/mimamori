@@ -81,7 +81,7 @@ If you turn it on, Mimamori looks for new versions, betas included, in this repo
 
 All optional, in the viewer's settings. Enter with [Amber](https://github.com/greenart7c3/Amber) (NIP-55) or a bunker (NIP-46): Mimamori never sees your private key.
 
-- **Alerts by message** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (or your read relays, or a few public ones). They say the camera's name and the time.
+- **Alerts by message** are private messages (NIP-17) from the camera's own key to your account, sent to the relays where you receive private messages (if they do not take them, to your read relays, and then to a few public ones). They say the camera's name and the time.
 - **Backup** is one app-data event (kind 30078, `mimamori-backup`) on your write relays, encrypted for yourself with NIP-44. It holds your linked cameras, their settings and their people. A password adds a second layer (PBKDF2-SHA256, 600,000 rounds, and AES-256-GCM); without it the copy cannot be recovered. On a new phone, the cameras still have to approve it.
 
 ## Web viewer

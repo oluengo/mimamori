@@ -79,6 +79,11 @@ class NotifyOnDeviceTest {
         }
         // The app is closed: only the services are left.
         assertNull(shown())
+        onMain { ViewerService.tryIt() }
+        assertEquals(NoticeTest.WAITING, ViewerService.test.value)
+        waitFor("the test") { ViewerService.test.value == NoticeTest.ARRIVED }
+        waitFor("its notification") { notifications.activeNotifications.any { it.id == ViewerService.TEST_ID } }
+        assertNull(shown())
         val before = System.currentTimeMillis()
         onMain {
             CameraService.current!!.setArmed(true)

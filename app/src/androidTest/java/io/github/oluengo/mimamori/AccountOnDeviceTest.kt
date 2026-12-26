@@ -164,6 +164,20 @@ class AccountOnDeviceTest {
         assertEquals(door.relay, store.cameras[1].relay)
     }
 
+    @Test fun aClosedMessageRelayDoesNotStopThem() {
+        val other = Keys.generate()
+        val account = Keys.publicKey(other).hex()
+        val lists = listOf(
+            Event.create(other, 10050, listOf(listOf("relay", "ws://127.0.0.1:9")), ""),
+            Event.create(other, 10002, listOf(listOf("r", url)), ""),
+        )
+        runBlocking {
+            lists.forEach { assertEquals(1, Net.publish(listOf(url), it)) }
+            val result = io.github.oluengo.mimamori.account.Alerts(Keys.generate()).send(account, "Test", tries = 1)
+            assertEquals(io.github.oluengo.mimamori.account.Alerts.Result(true, listOf("ws://127.0.0.1:9")), result)
+        }
+    }
+
     @Test fun cameraSendsAlerts() {
         val viewerKey = Keys.publicKey(store.privateKey(Mode.VIEWER)).hex()
         val camera = Peer(Keys.publicKey(store.privateKey(Mode.CAMERA)).hex(), "Camera", url)
@@ -182,6 +196,7 @@ class AccountOnDeviceTest {
         waitFor("the account at the camera") { remote.state.value.status!!.alerts == userPubkey }
         onMain { remote.testAlert() }
         waitFor("the test alert") { remote.state.value.alertSent == true }
+        assertEquals("", remote.state.value.alertRefused)
 
         onMain { remote.set("armed", true) }
         waitFor("keeping watch") { CameraService.state.value.armed }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1
+
+Update both phones.
+
+- Notifications on the phone: the viewer now offers them after linking a camera, and once to those who had them off. "Test the notification", in Settings, "Alerts", brings one from the camera, also with the screen off.
+- Messages by Nostr: if the account's message relay is closed or refuses the alert, the camera uses the relays where the account reads, and then public ones. The test says which relay failed.
+
 ## 0.11.0
 
 Update both phones, and then choose the master on the camera's phone.

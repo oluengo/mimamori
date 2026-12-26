@@ -43,6 +43,9 @@ object Pairing {
     const val MOTION = "motion"
     const val MOTION_SEEN = "motion_seen"
 
+    /** To try the notifications: the camera sends it back after a few seconds. */
+    const val NOTIFY_TEST = "notify_test"
+
     private const val MAX_AGE = 600L
 
     /**

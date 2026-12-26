@@ -127,6 +127,8 @@ data class RemoteState(
     val linking: RemoteLinking? = null,
     /** Whether the test alert went out. */
     val alertSent: Boolean? = null,
+    /** Message relays of the account that did not take it. */
+    val alertRefused: String = "",
     val pictures: Map<String, Bitmap> = emptyMap(),
     val download: Download? = null,
 )
@@ -346,7 +348,7 @@ class RemoteCamera(app: Application) {
                     _state.update { it.copy(linking = linking) }
                 }
                 "people" -> _state.update { it.copy(people = People.parse(json["list"])) }
-                "alert" -> _state.update { it.copy(alertSent = json["sent"]?.jsonPrimitive?.content == "true") }
+                "alert" -> _state.update { it.copy(alertSent = json["sent"]?.jsonPrimitive?.content == "true", alertRefused = json["refused"]?.jsonPrimitive?.content.orEmpty()) }
                 "motion" -> {
                     val sides = (json["box"] as? JsonArray)?.map { it.jsonPrimitive.float }
                     _state.update { it.copy(motion = sides?.let { s -> Box(s[0], s[1], s[2], s[3]) }) }

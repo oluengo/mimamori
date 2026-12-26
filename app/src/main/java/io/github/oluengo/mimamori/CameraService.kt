@@ -212,6 +212,13 @@ class CameraService : Service() {
                 notices.back(viewer)
             }
             Pairing.NOTIFY_OFF -> wantsNotices(viewer, false)
+            Pairing.NOTIFY_TEST -> if (store.viewers.any { it.pubkey == viewer && it.notify && it.permissions.allows(Permission.CLIPS) }) {
+                scope.launch {
+                    // Time to turn the screen off, and see it arrive as it would.
+                    delay(ViewerService.TEST_WAIT)
+                    send(viewer, message.nonce, Pairing.NOTIFY_TEST, "", store.cameraName)
+                }
+            }
             Pairing.MOTION_SEEN -> notices.seen(viewer, message.nonce)
         }
     }

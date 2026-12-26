@@ -49,16 +49,20 @@ object Net {
     }
 
     /** How many relays took it. */
-    suspend fun publish(relays: List<String>, event: Event): Int {
+    suspend fun publish(relays: List<String>, event: Event): Int = deliver(relays, event).size
+
+    /** Which relays took it. */
+    suspend fun deliver(relays: List<String>, event: Event): List<String> {
         val first = JsonArray(listOf(JsonPrimitive("EVENT"), event.toJson())).toString()
         return each(relays) { url ->
-            talk(url, first) { message ->
+            val taken = talk(url, first) { message ->
                 val ours = message[0].jsonPrimitive.content == "OK" && message[1].jsonPrimitive.content == event.id
                 val taken = ours && message[2].jsonPrimitive.booleanOrNull == true
                 val waits = message.getOrNull(3)?.jsonPrimitive?.content.orEmpty().startsWith("auth-required")
                 if (ours && (taken || !waits)) taken else null
             }
-        }.count { it == true }
+            url.takeIf { taken == true }
+        }.filterNotNull()
     }
 
     fun filter(kinds: List<Int>, author: String, d: String? = null) = JsonObject(
@@ -75,13 +79,19 @@ object Net {
         return relays(list, "r") { it.getOrNull(2) != "read" }.ifEmpty { defaults }
     }
 
-    /** Where somebody receives private messages (NIP-17), or else reads. Null without network. */
-    suspend fun inbox(pubkey: String): List<String>? {
+    /** Where somebody receives private messages: [own] if they say so (NIP-17), and where they read. */
+    class Inbox(val own: List<String>, val read: List<String>)
+
+    /** Null without network. */
+    suspend fun inboxes(pubkey: String): Inbox? {
         val lists = query(defaults, filter(listOf(10050, 10002), pubkey))?.filter { it.pubkey == pubkey } ?: return null
-        return relays(lists.filter { it.kind == 10050 }, "relay") { true }
-            .ifEmpty { relays(lists.filter { it.kind == 10002 }, "r") { it.getOrNull(2) != "write" } }
-            .ifEmpty { defaults }
+        return Inbox(
+            relays(lists.filter { it.kind == 10050 }, "relay") { true },
+            relays(lists.filter { it.kind == 10002 }, "r") { it.getOrNull(2) != "write" },
+        )
     }
+
+    suspend fun inbox(pubkey: String): List<String>? = inboxes(pubkey)?.run { own.ifEmpty { read }.ifEmpty { defaults } }
 
     private fun relays(lists: List<Event>, tag: String, wanted: (List<String>) -> Boolean) = lists.maxByOrNull { it.createdAt }?.tags.orEmpty()
         .filter { it.firstOrNull() == tag && it.size > 1 && wanted(it) }

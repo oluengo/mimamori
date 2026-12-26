@@ -135,6 +135,7 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
             Pairing.ACCEPT -> {
                 val camera = Peer(event.pubkey, message.name, current.relayUrl)
                 store.cameras = store.cameras.filter { it.pubkey != camera.pubkey } + camera
+                store.offerNotify = true
                 finish(ViewerState.Linked(store.cameras))
             }
             Pairing.REJECT -> finish(ViewerState.Scan(ScanError.REJECTED))

@@ -300,8 +300,9 @@ class CameraControl(
         if (account.isEmpty() || now - testedAt < 5000) return
         testedAt = now
         scope.launch {
-            val sent = alerts.send(account, context.getString(R.string.alert_test, store.cameraName), tries = 1)
-            channels[viewer]?.send(message("alert", "sent" to JsonPrimitive(sent)).toString())
+            val sent = alerts.send(account, context.getString(R.string.alert_test, store.cameraName), tries = 1, fresh = true)
+            val refused = sent.refused.joinToString(", ") { it.substringAfter("://") }
+            channels[viewer]?.send(message("alert", "sent" to JsonPrimitive(sent.sent), "refused" to JsonPrimitive(refused)).toString())
         }
     }
 
@@ -314,7 +315,7 @@ class CameraControl(
         alertedAt = now
         val hour = DateUtils.formatDateTime(context, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_TIME)
         val text = context.getString(R.string.alert_motion, store.cameraName, hour)
-        accounts.forEach { account -> scope.launch { if (!alerts.send(account, text)) Log.w("Mimamori", "Alert not sent") } }
+        accounts.forEach { account -> scope.launch { if (!alerts.send(account, text).sent) Log.w("Mimamori", "Alert not sent") } }
     }
 
     private fun set(order: JsonObject, can: Set<Permission>) {

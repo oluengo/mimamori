@@ -110,6 +110,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("web", false)
         set(value) = prefs.edit().putBoolean("web", value).apply()
 
+    /** Whether to offer notifications: once, and again after linking a camera. */
+    var offerNotify: Boolean
+        get() = prefs.getBoolean("offer_notify", true)
+        set(value) = prefs.edit().putBoolean("offer_notify", value).apply()
+
     /** The viewer listens with the app closed, to show notifications. */
     var notify: Boolean
         get() = prefs.getBoolean("notify", false)

@@ -337,4 +337,14 @@
     <string name="blocked_there">El relé de la cámara no deja pasar a nadie nuevo. Mira esta misma página en su móvil, o usa Tor.</string>
     <string name="copy_from_note_master">Esta cámara toma sus ajustes y se añaden sus personas.</string>
     <string name="licence">Licencia</string>
+    <string name="offer_notify">¿Avisarte en este móvil cuando algo se mueva?</string>
+    <string name="offer_notify_note">Con una notificación de Android, también con la app cerrada. Puedes cambiarlo en Ajustes, Avisos.</string>
+    <string name="notify_test">Probar notificación</string>
+    <string name="notify_test_wait">Llegará en unos 5 segundos. Puedes apagar la pantalla para verla.</string>
+    <string name="notify_test_arrived">Ha llegado. Si no la has visto, mira si tienes «No molestar».</string>
+    <string name="notify_test_failed">La cámara no ha respondido. Los dos móviles necesitan la última versión, y Tailscale o Tor funcionando.</string>
+    <string name="notify_test_title">Prueba de %1$s</string>
+    <string name="notify_test_text">Las notificaciones funcionan.</string>
+    <string name="inbox_refused">Tu relé de mensajes no lo acepta: %1$s. Si está cerrado, cámbialo en tu app de Nostr, o puedes perder mensajes.</string>
+    <string name="not_now">Ahora no</string>
 </resources>

@@ -50,6 +50,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.mimamori.Dates
+import io.github.oluengo.mimamori.NoticeTest
 import io.github.oluengo.mimamori.PhoneState
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
@@ -68,6 +69,8 @@ class AlertSource(
     val account: String?,
     /** How the last test went. */
     val tested: Boolean?,
+    /** Message relays of the account that did not take it. */
+    val refused: String,
     val onSet: (String) -> Unit,
     val onTest: () -> Unit,
 )
@@ -215,10 +218,50 @@ fun AlertsPage(model: AccountModel, cameras: List<AlertSource>, onEnter: () -> U
                 LinkButton(stringResource(R.string.test_alert), color = Palette.accent, onClick = camera.onTest)
                 camera.tested?.let {
                     Note(stringResource(if (it) R.string.test_sent else R.string.test_failed), color = if (it) Palette.muted else Palette.danger)
+                    if (camera.refused.isNotEmpty()) Note(stringResource(R.string.inbox_refused, camera.refused), color = Palette.danger)
                 }
             }
         }
     }
+}
+
+/** Turns the notifications of this phone on or off, asking Android first if needed. */
+@Composable
+private fun rememberNoticesSwitch(onDone: (Boolean) -> Unit): (Boolean) -> Unit {
+    val context = LocalContext.current
+    fun turn(to: Boolean) {
+        Store(context.applicationContext).run {
+            notify = to
+            offerNotify = false
+        }
+        ViewerService.update(context)
+        onDone(to)
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turn(true) }
+    return {
+        if (it && Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else turn(it)
+    }
+}
+
+/** Once a camera is linked, so that nobody has to find it in the settings. */
+@Composable
+fun OfferNotices(onAccepted: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { Store(context.applicationContext) }
+    // One question at a time.
+    var asking by remember { mutableStateOf(store.offerNotify && !store.notify && store.updateAsked) }
+    val turn = rememberNoticesSwitch {
+        asking = false
+        if (it) onAccepted()
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = {},
+        title = { Title(stringResource(R.string.offer_notify), 18) },
+        text = { Note(stringResource(R.string.offer_notify_note), color = Palette.text) },
+        confirmButton = { LinkButton(stringResource(R.string.yes), color = Palette.accent) { turn(true) } },
+        dismissButton = { LinkButton(stringResource(R.string.not_now)) { turn(false) } },
+    )
 }
 
 /** Notifications on this phone, without any account. */
@@ -237,19 +280,12 @@ private fun PhoneNotices(cameras: List<AlertSource>) {
         unrestricted = PhoneState.read(context).unrestricted
         onPauseOrDispose { }
     }
-    fun turn(to: Boolean) {
-        on = to
-        store.notify = to
-        ViewerService.update(context)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val turn = rememberNoticesSwitch {
+        on = it
         allowed = manager.areNotificationsEnabled()
-        turn(true)
     }
     Section(stringResource(R.string.notify_title)) {
-        Segments(listOf(false to stringResource(R.string.no), true to stringResource(R.string.yes)), on) {
-            if (it && Build.VERSION.SDK_INT >= 33 && !manager.areNotificationsEnabled()) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else turn(it)
-        }
+        Segments(listOf(false to stringResource(R.string.no), true to stringResource(R.string.yes)), on, turn)
         Note(stringResource(if (on) R.string.notify_on_note else R.string.notify_off_note))
         if (!on) return@Section
         if (!allowed) {
@@ -269,6 +305,16 @@ private fun PhoneNotices(cameras: List<AlertSource>) {
         }
         val away = cameras.filter { it.pubkey !in connected }
         if (away.isNotEmpty()) Note(stringResource(R.string.notify_away, away.joinToString { it.name }))
+        if (connected.isNotEmpty()) {
+            val test by ViewerService.test.collectAsStateWithLifecycle()
+            PlainButton(stringResource(R.string.notify_test), Modifier.fillMaxWidth()) { if (test != NoticeTest.WAITING) ViewerService.tryIt() }
+            when (test) {
+                NoticeTest.WAITING -> Note(stringResource(R.string.notify_test_wait))
+                NoticeTest.ARRIVED -> Note(stringResource(if (allowed) R.string.notify_test_arrived else R.string.notify_blocked), color = if (allowed) Palette.text else Palette.danger)
+                NoticeTest.FAILED -> Note(stringResource(R.string.notify_test_failed), color = Palette.danger)
+                null -> Unit
+            }
+        }
     }
     if (on && cameras.isNotEmpty()) Section {
         Note(stringResource(R.string.notify_example))

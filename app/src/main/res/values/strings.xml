@@ -336,4 +336,14 @@
     <string name="blocked_there">The camera’s relay does not let new people through. See this same page on its phone, or use Tor.</string>
     <string name="copy_from_note_master">This camera takes its settings, and its people are added.</string>
     <string name="licence">License</string>
+    <string name="offer_notify">Tell you on this phone when something moves?</string>
+    <string name="offer_notify_note">With an Android notification, also with the app closed. You can change it in Settings, Alerts.</string>
+    <string name="notify_test">Test the notification</string>
+    <string name="notify_test_wait">It will arrive in about 5 seconds. You can turn the screen off to see it.</string>
+    <string name="notify_test_arrived">It has arrived. If you have not seen it, check Do not disturb.</string>
+    <string name="notify_test_failed">The camera has not answered. Both phones need the latest version, and Tailscale or Tor working.</string>
+    <string name="notify_test_title">Test from %1$s</string>
+    <string name="notify_test_text">Notifications work.</string>
+    <string name="inbox_refused">Your message relay does not accept it: %1$s. If it is closed, change it in your Nostr app, or you may miss messages.</string>
+    <string name="not_now">Not now</string>
 </resources>
