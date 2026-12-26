@@ -160,7 +160,7 @@ fun ViewerRoot(peers: List<Peer>, viewer: ViewerModel, account: AccountModel, on
         AlertSource(it.peer.pubkey, it.name, it.status?.alerts, it.remote.alertSent, it.remote.alertRefused, it.model.remote::alerts, it.model.remote::testAlert)
     }
 
-    if (seesClips) OfferNotices {
+    if (cameras.any { it.status?.can?.allows(Permission.CLIPS) == true }) OfferNotices {
         // There, the battery and the test.
         tab = Tab.SETTINGS
         page = ALERTS
