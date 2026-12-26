@@ -82,7 +82,7 @@ code { font: .86em var(--mono); background: var(--accent-bg); padding: .1rem .35
 .rel-k { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .rel-v { font-size: 1.15rem; font-weight: 700; }
 .rel-v a { color: inherit; }
-.rel-v span { font-weight: 400; font-size: .95rem; color: var(--muted); }
+.rel-v span, .rel-v #relDate { font-weight: 400; font-size: .95rem; color: var(--muted); }
 .rel-dl { margin: 0; display: grid; gap: .7rem; }
 .rel-dl dt { font-size: .82rem; color: var(--muted); margin-bottom: .15rem; }
 .rel-dl dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
@@ -175,7 +175,7 @@ footer a { color: var(--muted); }
 		<p class="lead">Install the same APK on both phones, from GitHub, outside Google Play. Betas are published as pre-releases.</p>
 		<div class="card rel" data-repo="oluengo/mimamori">
 			<div class="rel-top">
-				<div><div class="rel-k">Latest beta</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/mimamori/releases">See it on GitHub</a> <span id="relDate"></span></div></div>
+				<div><div class="rel-k">Latest beta</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/mimamori/releases">See it on GitHub</a> <a id="relDate" href="https://github.com/oluengo/mimamori/releases"></a></div></div>
 				<a class="btn" id="relApk" href="https://github.com/oluengo/mimamori/releases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="relApkLabel">Download APK</span></a>
 			</div>
 			<dl class="rel-dl">
@@ -269,7 +269,7 @@ document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click"
 		.then(([rel]) => {
 			if (!rel) return;
 			$("relTag").textContent = rel.tag_name; $("relTag").href = rel.html_url;
-			if (rel.published_at) $("relDate").textContent = "· " + new Date(rel.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+			if (rel.published_at) { $("relDate").href = rel.html_url; $("relDate").textContent = "· " + new Date(rel.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
 			const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
 			if (apk) {
 				$("relApk").href = apk.browser_download_url;
