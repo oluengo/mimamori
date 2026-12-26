@@ -71,6 +71,7 @@ code { font: .86em var(--mono); background: var(--accent-bg); padding: .1rem .35
 @media (min-width: 60rem) { .grid.feats { grid-template-columns: repeat(4, 1fr); } }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 1.3rem; }
 .card h3 { font-size: 1.08rem; margin: .7rem 0 .35rem; }
+.card h3 a { color: inherit; }
 .card p { margin: 0; color: var(--muted); font-size: .96rem; }
 .card .ic { width: 2.4rem; height: 2.4rem; border-radius: 11px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent); }
 .card .ic svg { width: 1.3rem; height: 1.3rem; }
@@ -132,7 +133,7 @@ footer a { color: var(--muted); }
 		<div>
 			<img class="icon" src="icon.svg" alt=""><span class="beta">Beta</span>
 			<h1>An old phone as <span>your home camera</span></h1>
-			<p>Leave an old Android phone at home and watch it from the one you carry, or from a browser. No cloud: the two phones talk directly over Tailscale or Tor, and Nostr helps them find each other.</p>
+			<p>Leave an old Android phone at home and watch it from the one you carry, or from a browser. No cloud: the two phones talk directly over <a href="https://tailscale.com">Tailscale</a> or <a href="https://www.torproject.org">Tor</a>, and Nostr helps them find each other.</p>
 			<div class="cta">
 				<a class="btn p" href="#get"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Get the APK</a>
 				<a class="btn" href="live/">Open the web viewer</a>
@@ -155,9 +156,9 @@ footer a { color: var(--muted); }
 			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><h3>Notifications</h3><p>On the viewer, with no push server: it keeps listening to the camera's relay and repeats until your phone answers.</p></div>
 			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="9" height="7" rx="1.5"/><rect x="13" y="4" width="9" height="7" rx="1.5"/><rect x="2" y="13" width="9" height="7" rx="1.5"/><rect x="13" y="13" width="9" height="7" rx="1.5"/></svg></div><h3>Several cameras</h3><p>One viewer for all your cameras, each with its own settings and people.</p></div>
 			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></div><h3>People and permissions</h3><p>Link by QR and four matching digits, approved on the camera. Choose what each person can do, and a master to manage people from afar.</p></div>
-			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9M12 3C9.5 5.5 8.2 8.5 8.2 12s1.3 6.5 3.8 9M3 12h18"/></svg></div><h3>Tor, if you prefer</h3><p>Nothing else to install: Tor is inside the app. The camera gets an onion address that leads only to Mimamori.</p></div>
+			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5c-3.8 3.4-6.5 6.6-6.5 9.8A6.5 6.5 0 0 0 12 21a6.5 6.5 0 0 0 6.5-6.2C18.5 11.6 15.8 8.4 12 5z"/><path d="M12 9.5c-2 2-3.2 3.7-3.2 5.4A3.2 3.2 0 0 0 12 18a3.2 3.2 0 0 0 3.2-3.1c0-1.7-1.2-3.4-3.2-5.4z"/><path d="M12 5V3M12 3c1 0 2 .6 2.5 1.5"/></svg></div><h3>Tor, if you prefer</h3><p>Nothing else to install: <a href="https://www.torproject.org">Tor</a> is inside the app. The camera gets an onion address that leads only to Mimamori.</p></div>
 			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>Web viewer</h3><p>Your cameras in a browser: live view, clips, keep watch, record, flash and capture. Each browser is approved on the camera like any viewer.</p></div>
-			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Nostr, optional</h3><p>With Amber or a bunker: alerts as private messages (NIP-17) and an encrypted backup of your cameras (NIP-44). Your key never reaches the app.</p></div>
+			<div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Nostr, optional</h3><p>With <a href="https://github.com/greenart7c3/Amber">Amber</a> or a bunker: alerts as private messages (NIP-17) and an encrypted backup of your cameras (NIP-44). Your key never reaches the app.</p></div>
 		</div>
 	</section>
 
@@ -165,8 +166,8 @@ footer a { color: var(--muted); }
 		<h2>How it connects</h2>
 		<p class="lead">Each mode has its own Nostr key, made on the phone and kept in the Android Keystore.</p>
 		<div class="two">
-			<div class="card"><h3>Tailscale</h3><p>Faster, straight from phone to phone. Both phones on the same Tailscale network, and <a href="https://github.com/greenart7c3/Citrine">Citrine</a> running on the camera phone as its relay. To share the camera, share that phone in Tailscale.</p></div>
-			<div class="card"><h3>Tor</h3><p>Nothing else to install or share: no Tailscale and no Citrine. The camera gets an address of its own (<code>….onion</code>); video goes as H.264 up to 720p and adjusts to the connection.</p></div>
+			<div class="card"><h3><a href="https://tailscale.com">Tailscale</a></h3><p>Faster, straight from phone to phone. Both phones on the same Tailscale network, and <a href="https://github.com/greenart7c3/Citrine">Citrine</a> running on the camera phone as its relay. To share the camera, share that phone in Tailscale.</p></div>
+			<div class="card"><h3><a href="https://www.torproject.org">Tor</a></h3><p>Nothing else to install or share: no Tailscale and no Citrine. The camera gets an address of its own (<code>….onion</code>); video goes as H.264 up to 720p and adjusts to the connection.</p></div>
 		</div>
 	</section>
 
@@ -185,13 +186,13 @@ footer a { color: var(--muted); }
 			</dl>
 			<p class="rel-note">Check the APK with these values, or let <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a> compare the certificate for you. Android, and so Obtainium and Mimamori's own updater, only installs updates signed with this same certificate.</p>
 			<ul class="opts">
-				<li><img class="opt-logo" src="img/obtainium.png" alt=""><b>Obtainium</b>: add <code>github.com/oluengo/mimamori</code> and turn on pre-releases.</li>
+				<li><img class="opt-logo" src="img/obtainium.png" alt=""><a href="https://github.com/ImranR98/Obtainium"><b>Obtainium</b></a>: add <code>github.com/oluengo/mimamori</code> and turn on pre-releases.</li>
 				<li><b>Inside the app</b>: Settings › Updates can look for new versions (off by default, once a day at most) and update Mimamori itself. Update both phones.</li>
 			</ul>
 		</div>
 		<h3 style="margin:2.2rem 0 .8rem">First steps</h3>
 		<ol class="steps">
-			<li>On the phone that stays home, install Mimamori and choose <b>Camera</b>. With Tailscale, also install Citrine and keep it on its default port (4869).</li>
+			<li>On the phone that stays home, install Mimamori and choose <b>Camera</b>. With Tailscale, also install <a href="https://github.com/greenart7c3/Citrine">Citrine</a> and keep it on its default port (4869).</li>
 			<li>On your phone, choose <b>Viewer</b> and scan the camera's QR.</li>
 			<li>Both phones show the same four digits: approve on the camera if they match. Done.</li>
 		</ol>
@@ -204,7 +205,7 @@ footer a { color: var(--muted); }
 			<ul>
 				<li>No cloud and no server of its own: video, orders and clips go straight between your devices.</li>
 				<li>Clips stay on the camera phone (<code>Movies/Mimamori</code>) and are deleted after 7 days.</li>
-				<li>Everything on Nostr is encrypted. Mimamori never sees your private key: Amber or a bunker sign for it.</li>
+				<li>Everything on Nostr is encrypted. Mimamori never sees your private key: <a href="https://github.com/greenart7c3/Amber">Amber</a> or a bunker sign for it.</li>
 				<li>Point the camera only at your own space, not at the street or shared areas, and tell the people who live with you or visit.</li>
 			</ul>
 		</div>
@@ -214,9 +215,9 @@ footer a { color: var(--muted); }
 		<h2>FAQ</h2>
 		<div style="margin-top:1.2rem">
 			<details><summary>Do I need two phones?</summary><p>Yes: an old one that stays at home as the camera, and the one you carry as the viewer. Both run the same app; you choose the mode when you open it.</p></details>
-			<details><summary>Is there a cloud?</summary><p>No. The phones talk directly over Tailscale or Tor. A Nostr relay on the camera phone (Citrine) only helps them find each other. Mimamori has no server of its own.</p></details>
+			<details><summary>Is there a cloud?</summary><p>No. The phones talk directly over <a href="https://tailscale.com">Tailscale</a> or <a href="https://www.torproject.org">Tor</a>. A Nostr relay on the camera phone (<a href="https://github.com/greenart7c3/Citrine">Citrine</a>) only helps them find each other. Mimamori has no server of its own.</p></details>
 			<details><summary>Can someone else watch?</summary><p>Only people you approve on the camera, checking four digits. Each one gets the permissions you give; new viewers can only see the live view until you allow more.</p></details>
-			<details><summary>How do updates work?</summary><p>Mimamori can look for new versions in its GitHub releases (off by default, once a day at most) and only installs one signed like yours. In Obtainium, turn on pre-releases. Update both phones.</p></details>
+			<details><summary>How do updates work?</summary><p>Mimamori can look for new versions in its GitHub releases (off by default, once a day at most) and only installs one signed like yours. In <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>, turn on pre-releases. Update both phones.</p></details>
 			<details><summary>Why beta?</summary><p>It is in development. Alerts depend on both phones being connected, and those by message on public relays. Things may change between versions, so do not rely on it for security.</p></details>
 		</div>
 	</section>
