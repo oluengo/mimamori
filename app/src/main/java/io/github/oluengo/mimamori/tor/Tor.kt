@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.freehaven.tor.control.TorControlConnection
 import okhttp3.Dns
@@ -51,6 +53,15 @@ object Tor {
     private var sleeping: Job? = null
     private var asleep = false
     private var network: Network? = null
+
+    /** One change to its network at a time, in order. */
+    private val turn = Mutex()
+
+    /** Where it listens for this app. It is another one each time its network is turned on. */
+    @Volatile var port = 0
+        private set
+
+    @VisibleForTesting var restAfter = 60_000L
 
     private val _ready = MutableStateFlow(false)
 
@@ -94,7 +105,8 @@ object Tor {
         } else if (asleep) {
             asleep = false
             note(R.string.tor_wakes)
-            scope.launch { control { it.setConf("DisableNetwork", "0") } }
+            _ready.value = false
+            scope.launch { turnOn() }
         }
     }
 
@@ -106,12 +118,37 @@ object Tor {
         }
         // Going from one screen to another should not make it begin again.
         sleeping = scope.launch {
-            delay(60_000)
+            delay(restAfter)
             if (_ready.value) {
                 asleep = true
-                control { it.setConf("DisableNetwork", "1") }
+                _ready.value = false
+                turn.withLock { if (asleep) control { it.setConf("DisableNetwork", "1") } }
             }
         }
+    }
+
+    /** Only ready again once it is known where it listens: the port from before is closed. */
+    private suspend fun turnOn(offFirst: Boolean = false) = turn.withLock {
+        if (asleep) return@withLock
+        _ready.value = false
+        control {
+            if (offFirst) it.setConf("DisableNetwork", "1")
+            it.setConf("DisableNetwork", "0")
+        }
+        var tries = 0
+        while (!findPort()) {
+            if (++tries == 50) note(R.string.tor_stuck, bad = true)
+            delay(200)
+        }
+        if (asleep) return@withLock
+        _ready.value = true
+        note(R.string.tor_on)
+    }
+
+    private suspend fun findPort(): Boolean {
+        val listeners = control { it.getInfo("net/listeners/socks") }.orEmpty()
+        port = Regex("127\\.0\\.0\\.1:(\\d+)").find(listeners)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+        return true
     }
 
     /** Like [base], but through Tor. Only once it is ready. */
@@ -119,7 +156,7 @@ object Tor {
         val client = base.newBuilder().connectTimeout(60, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
         // The name must be resolved by Tor: with a SOCKS proxy it is passed as it is.
         if (pretend) client.dns(object : Dns { override fun lookup(hostname: String) = listOf(here) })
-        else client.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(here, TorService.socksPort)))
+        else client.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(here, port)))
         return client.build()
     }
 
@@ -153,7 +190,7 @@ object Tor {
                     _percent.value = percent
                     if (percent < 100) note(phaseText(percent), "$percent\u00A0%")
                 }
-                if (percent == 100 && TorService.socksPort > 0) break
+                if (percent == 100 && findPort()) break
                 if (SystemClock.elapsedRealtime() - movedAt > 40_000) {
                     movedAt = SystemClock.elapsedRealtime()
                     note(R.string.tor_stuck, phase.substringAfter("REASON=", "").substringBefore(' '), bad = true)
@@ -182,10 +219,7 @@ object Tor {
                     this@Tor.network = network
                     if (changed && !asleep) {
                         note(R.string.tor_network)
-                        control {
-                            it.setConf("DisableNetwork", "1")
-                            it.setConf("DisableNetwork", "0")
-                        }
+                        turnOn(offFirst = true)
                     }
                 }
             }

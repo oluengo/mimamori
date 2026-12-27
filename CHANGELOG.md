@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+- Tor: after a minute without use, or when the phone changed network, the app could not get through Tor again until it was closed ("failed to connect to 127.0.0.1"). It happened when linking a camera again, for example.
+
 ## 0.11.1
 
 Update both phones.
