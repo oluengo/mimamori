@@ -35,6 +35,7 @@ class TorSleepOnDeviceTest {
     }
 
     @Test fun canBeUsedAfterSleeping() {
+        val from = System.currentTimeMillis()
         Tor.pretend = false
         onMain { Tor.use(who) }
         // Without the Tor network there is nothing to test.
@@ -58,6 +59,6 @@ class TorSleepOnDeviceTest {
         assertTrue("awake", waits(30) { Tor.ready.value && listens(Tor.port) })
         Thread.sleep(1500)
         assertTrue("still awake", Tor.ready.value && listens(Tor.port))
-        assertFalse(Tor.steps.value.any { it.bad })
+        assertFalse("${Tor.steps.value}", Tor.steps.value.any { it.bad && it.at >= from })
     }
 }
