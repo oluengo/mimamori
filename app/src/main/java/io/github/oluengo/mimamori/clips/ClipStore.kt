@@ -49,7 +49,7 @@ data class Clip(val id: String, val start: Long, val durationMs: Long, val size:
 
 /** The camera's recordings: videos in Movies/Mimamori, and a private index with their thumbnails. */
 class ClipStore(private val context: Context) {
-    private val index = AtomicFile(File(context.filesDir, "clips.json"))
+    private val index by lazy { AtomicFile(File(context.filesDir, "clips.json")) }
     private val thumbnails by lazy { File(context.filesDir, "thumbnails").apply { mkdirs() } }
 
     /** Finished recordings on their way to the gallery. They stay here until it takes them. */
