@@ -117,6 +117,7 @@ class CameraService : Service() {
             onOrder = { viewer, order -> control?.receive(viewer, order) },
             onLeft = { control?.detach(it) },
         ).also { this.streamer = it }
+        markSeen(null)
         _state.value = ServiceState(running = true)
         control = CameraControl(this, store, streamer.egl.eglBaseContext, scope, streamer::need, streamer::video, streamer::light, ::showControl, notices::motion)
         showControl()
@@ -198,7 +199,7 @@ class CameraService : Service() {
     private fun receive(event: Event) {
         val message = Pairing.open(event, privateKey) ?: return
         val viewer = event.pubkey
-        if (store.viewers.none { it.pubkey == viewer }) {
+        if (!store.viewers.approved(viewer)) {
             if (message.type == Pairing.LIVE_START) send(viewer, message.nonce, Pairing.LIVE_DENIED, "")
             return
         }
@@ -206,6 +207,7 @@ class CameraService : Service() {
         if (relays?.cameByWeb(viewer) == true && store.viewers.any { it.pubkey == viewer && !it.web }) {
             store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(web = true, master = false) else it }
         }
+        markSeen(viewer)
         arrived(viewer, tor = relays?.cameByTor(viewer) == true)
         when (message.type) {
             Pairing.LIVE_START -> streamer?.start(viewer, message.nonce)
@@ -233,6 +235,13 @@ class CameraService : Service() {
         if (store.viewers.none { it.pubkey == viewer && it.move != 0L && it.tor == tor }) return
         store.viewers = store.viewers.map { if (it.pubkey == viewer) it.copy(move = 0) else it }
         showControl()
+    }
+
+    /** When a browser is used; without [viewer], for those of before this was written down. */
+    private fun markSeen(viewer: String?) {
+        val before = store.viewers
+        val after = before.seen(viewer)
+        if (after !== before) store.viewers = after
     }
 
     private fun wantsNotices(viewer: String, on: Boolean) {

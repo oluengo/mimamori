@@ -99,6 +99,29 @@ class LiveOnDeviceTest {
         onMain { viewer.stop() }
     }
 
+    @Test fun aBrowserNotUsedForLongIsShutOut() {
+        val month = 31L * 24 * 60 * 60_000
+        val browser = store.viewers.single().copy(web = true, seen = System.currentTimeMillis() - month)
+        store.viewers = listOf(browser)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("the service") { CameraService.state.value.relayUp }
+        }
+        lateinit var viewer: LiveModel
+        onMain { viewer = LiveModel(app).also { it.start(camera) } }
+        waitFor("being shut out") { viewer.state.value.denied }
+        assertEquals(browser, store.viewers.single())
+
+        // Approved again, it comes in, and that day is written down.
+        store.viewers = listOf(browser.copy(seen = System.currentTimeMillis() - month / 2))
+        onMain {
+            viewer.stop()
+            viewer.start(camera)
+        }
+        waitFor("live video") { viewer.state.value.live }
+        assertTrue(System.currentTimeMillis() - store.viewers.single().seen < 120_000)
+        onMain { viewer.stop() }
+    }
+
     @Test fun recordsAndSendsClips() {
         // The clips' files are never read where the screens are drawn.
         val slow = java.util.Collections.synchronizedList(mutableListOf<String>())

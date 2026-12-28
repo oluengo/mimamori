@@ -1,6 +1,7 @@
 package io.github.oluengo.mimamori.ui
 
 import android.content.Intent
+import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -56,6 +57,7 @@ import io.github.oluengo.mimamori.PairRequest
 import io.github.oluengo.mimamori.Peer
 import io.github.oluengo.mimamori.Permission
 import io.github.oluengo.mimamori.R
+import io.github.oluengo.mimamori.expired
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.unhex
 
@@ -124,7 +126,13 @@ internal fun PeopleList(
     }
     val master = people.find { it.master }
     top(master) { editing = master?.pubkey }
-    people.filter { !it.master }.forEach { ViewerRow(it) { editing = it.pubkey } }
+    val (browsers, phones) = people.filter { !it.master }.partition { it.web }
+    phones.forEach { ViewerRow(it) { editing = it.pubkey } }
+    if (browsers.isNotEmpty()) {
+        Text(stringResource(R.string.browsers), Modifier.padding(start = 4.dp, top = 4.dp), color = Palette.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        browsers.forEach { ViewerRow(it) { editing = it.pubkey } }
+        Note(stringResource(R.string.browsers_note))
+    }
     MainButton(stringResource(R.string.add_somebody), Modifier.fillMaxWidth(), onClick = onAdd)
 }
 
@@ -287,6 +295,14 @@ private fun ViewerRow(viewer: Peer, onClick: () -> Unit) = Surface(
             Text(viewer.name, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (viewer.move != 0L) Text(stringResource(R.string.will_change, wayName(viewer.tor)), color = Palette.accent, fontSize = 12.sp)
             Text((if (viewer.tor) "Tor · " else "") + permissionsText(viewer.permissions), color = Palette.muted, fontSize = 12.sp)
+            if (viewer.web && viewer.seen != 0L) {
+                val expired = viewer.expired()
+                val day = DateUtils.getRelativeTimeSpanString(viewer.seen, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS, DateUtils.FORMAT_SHOW_DATE).toString()
+                Text(
+                    if (expired) stringResource(R.string.browser_expired, day) else stringResource(R.string.browser_seen, day.replaceFirstChar { it.lowercase() }),
+                    color = if (expired) Palette.danger else Palette.text, fontSize = 12.sp,
+                )
+            }
         }
         Text(stringResource(R.string.change), color = Palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }

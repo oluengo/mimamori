@@ -356,4 +356,15 @@
         <item quantity="one">%1$d recording not saved in the gallery</item>
         <item quantity="other">%1$d recordings not saved in the gallery</item>
     </plurals>
+    <string name="problem_offline">No connection</string>
+    <string name="problem_offline_note">It could not be downloaded. Check the internet and try again.</string>
+    <string name="problem_key">The signature does not match. It is not installed.</string>
+    <string name="problem_key_note">The downloaded file is not signed with Mimamori’s key. Download it only from GitHub.</string>
+    <string name="problem_file">It is not the published file. It is not installed.</string>
+    <string name="problem_file_note">It does not match the SHA-256 that GitHub gives. Try again.</string>
+    <string name="problem_other_note">Try again. If it goes on, download it from GitHub.</string>
+    <string name="browsers">Browsers</string>
+    <string name="browsers_note">After 30 days without being used, a browser has to ask for permission again.</string>
+    <string name="browser_seen">Last used: %1$s</string>
+    <string name="browser_expired">Expired. Last used: %1$s</string>
 </resources>

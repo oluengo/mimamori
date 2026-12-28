@@ -358,4 +358,15 @@
         <item quantity="many">%1$d gravacions sense desar a la galeria</item>
         <item quantity="other">%1$d gravacions sense desar a la galeria</item>
     </plurals>
+    <string name="problem_offline">Sense connexió</string>
+    <string name="problem_offline_note">No s’ha pogut baixar. Comprova internet i torna-ho a provar.</string>
+    <string name="problem_key">La signatura no coincideix. No s’instal·la.</string>
+    <string name="problem_key_note">El fitxer baixat no està signat amb la clau de Mimamori. Baixa’l només des de GitHub.</string>
+    <string name="problem_file">El fitxer no és el publicat. No s’instal·la.</string>
+    <string name="problem_file_note">No coincideix amb el SHA-256 que dona GitHub. Torna-ho a provar.</string>
+    <string name="problem_other_note">Torna-ho a provar. Si continua igual, baixa’l des de GitHub.</string>
+    <string name="browsers">Navegadors</string>
+    <string name="browsers_note">Als 30 dies sense fer-se servir, un navegador ha de tornar a demanar permís.</string>
+    <string name="browser_seen">Últim ús: %1$s</string>
+    <string name="browser_expired">Caducat. Últim ús: %1$s</string>
 </resources>

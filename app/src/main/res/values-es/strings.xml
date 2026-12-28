@@ -358,4 +358,15 @@
         <item quantity="many">%1$d grabaciones sin guardar en la galería</item>
         <item quantity="other">%1$d grabaciones sin guardar en la galería</item>
     </plurals>
+    <string name="problem_offline">Sin conexión</string>
+    <string name="problem_offline_note">No se ha podido descargar. Comprueba internet y prueba otra vez.</string>
+    <string name="problem_key">La firma no coincide. No se instala.</string>
+    <string name="problem_key_note">El archivo descargado no está firmado con la clave de Mimamori. Descárgalo solo desde GitHub.</string>
+    <string name="problem_file">El archivo no es el publicado. No se instala.</string>
+    <string name="problem_file_note">No coincide con el SHA-256 que da GitHub. Prueba otra vez.</string>
+    <string name="problem_other_note">Prueba otra vez. Si sigue igual, descárgalo desde GitHub.</string>
+    <string name="browsers">Navegadores</string>
+    <string name="browsers_note">A los 30 días sin usarse, un navegador tiene que pedir permiso otra vez.</string>
+    <string name="browser_seen">Último uso: %1$s</string>
+    <string name="browser_expired">Caducado. Último uso: %1$s</string>
 </resources>

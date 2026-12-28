@@ -40,7 +40,7 @@ import java.security.MessageDigest
 data class Release(val version: String, val url: String, val sha256: String? = null)
 
 /** Why it could not be installed. */
-enum class UpdateProblem { OFFLINE, ANOTHER_KEY, OTHER }
+enum class UpdateProblem { OFFLINE, ANOTHER_KEY, ANOTHER_FILE, OTHER }
 
 data class UpdateState(
     val available: Release? = null,
@@ -130,6 +130,7 @@ object Updater {
                     when (e) {
                         is SecurityException -> UpdateProblem.ANOTHER_KEY
                         is Offline -> UpdateProblem.OFFLINE
+                        is AnotherFile -> UpdateProblem.ANOTHER_FILE
                         else -> UpdateProblem.OTHER
                     },
                 )
@@ -139,6 +140,8 @@ object Updater {
 
     /** The network failed, and not GitHub or the file. */
     private class Offline(cause: IOException) : IOException(cause)
+
+    private class AnotherFile : IOException("not the file that GitHub published")
 
     internal fun ask(intent: Intent) = _state.update { it.copy(confirm = intent) }
 
@@ -176,7 +179,7 @@ object Updater {
 
     /** Android checks the signature again when installing; this fails earlier and more clearly. */
     private fun verify(context: Context, file: File, release: Release) {
-        if (!sameDigest(file, release.sha256)) throw IOException("not the file that GitHub published")
+        if (!sameDigest(file, release.sha256)) throw AnotherFile()
         val update = info(context, file) ?: throw IOException("not an app")
         val own = info(context, null)!!
         if (update.packageName != context.packageName) throw SecurityException("another app: ${update.packageName}")

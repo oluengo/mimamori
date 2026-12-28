@@ -227,7 +227,7 @@ class CameraControl(
             "people" -> {
                 val known = store.viewers.map { it.pubkey }.toSet()
                 // Another camera's master is not this one's.
-                val people = People.parse(order["list"]).filter { it.pubkey !in known }.distinctBy { it.pubkey }.map { it.copy(master = false, move = 0) }
+                val people = People.parse(order["list"]).filter { it.pubkey !in known }.distinctBy { it.pubkey }.map { it.copy(master = false, move = 0, seen = if (it.web) System.currentTimeMillis() else 0) }
                 if (store.viewers.isMaster(viewer)) saveViewers(store.viewers + people) else {
                     proposed = people
                     onChange()

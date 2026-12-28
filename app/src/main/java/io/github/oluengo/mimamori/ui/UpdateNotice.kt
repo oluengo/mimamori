@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -32,8 +33,23 @@ import io.github.oluengo.mimamori.BuildConfig
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
+import io.github.oluengo.mimamori.update.UpdateProblem
 import io.github.oluengo.mimamori.update.Updater
 import kotlinx.coroutines.launch
+
+private val UpdateProblem.title get() = when (this) {
+    UpdateProblem.OFFLINE -> R.string.problem_offline
+    UpdateProblem.ANOTHER_KEY -> R.string.problem_key
+    UpdateProblem.ANOTHER_FILE -> R.string.problem_file
+    UpdateProblem.OTHER -> R.string.update_failed
+}
+
+private val UpdateProblem.note get() = when (this) {
+    UpdateProblem.OFFLINE -> R.string.problem_offline_note
+    UpdateProblem.ANOTHER_KEY -> R.string.problem_key_note
+    UpdateProblem.ANOTHER_FILE -> R.string.problem_file_note
+    UpdateProblem.OTHER -> R.string.problem_other_note
+}
 
 private fun update(context: Context) {
     if (Updater.canInstall(context)) {
@@ -76,7 +92,7 @@ fun UpdateNotice(modifier: Modifier = Modifier) {
         Text(
             when {
                 progress != null -> stringResource(R.string.updating, progress)
-                state.problem != null -> stringResource(R.string.update_failed)
+                state.problem != null -> stringResource(state.problem!!.title)
                 else -> stringResource(R.string.update_available, release.version, BuildConfig.VERSION_NAME)
             },
             Modifier.padding(14.dp), color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp,
@@ -132,11 +148,16 @@ fun UpdatesPage(mode: Mode) {
             progress != null -> Note(stringResource(R.string.updating, progress), color = Palette.text)
             answered == false -> Note(stringResource(R.string.look_failed), color = Palette.danger)
             release != null -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Note(stringResource(if (state.problem != null) R.string.update_failed else R.string.update_found, release.version), color = Palette.text)
+                val problem = state.problem
+                if (problem == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f)) { Note(stringResource(R.string.update_found, release.version), color = Palette.text) }
+                    LinkButton(stringResource(R.string.update), color = Palette.accent) { update(context) }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(problem.title), color = Palette.danger, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Note(stringResource(problem.note))
                     }
-                    LinkButton(stringResource(if (state.problem != null) R.string.retry else R.string.update), color = Palette.accent) { update(context) }
+                    MainButton(stringResource(R.string.retry), Modifier.fillMaxWidth()) { update(context) }
                 }
                 LinkButton(stringResource(R.string.whats_new)) { open(context, Updater.notes(release.version)) }
             }

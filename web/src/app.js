@@ -17,6 +17,7 @@ const ICONS = {
   capture: 'M3 7h18v13H3zM8 7l2-3h4l2 3M12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   warning: 'M12 3L2 20h20zM12 10v4M12 17h.01',
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  refresh: 'M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6',
   leave: 'M14 4h6v16h-6M10 8l-4 4 4 4M6 12h10',
 };
 
@@ -56,9 +57,18 @@ document.documentElement.lang = language;
 // What this browser remembers
 
 const SLOT = 'mimamori';
-let saved = null;
-try { saved = JSON.parse(localStorage.getItem(SLOT)); } catch { /* as if new */ }
-const save = () => { try { localStorage.setItem(SLOT, JSON.stringify(saved)); } catch { /* only for this visit */ } };
+/** The keys the cameras have accepted, by account, after signing out without forgetting them. */
+const KEPT = 'mimamori-kept';
+const get = (place, slot) => { try { return JSON.parse(place().getItem(slot)); } catch { return null; } };
+const put = (place, slot, value) => { try { if (value == null) place().removeItem(slot); else place().setItem(slot, JSON.stringify(value)); } catch { /* only for this visit */ } };
+const always = () => localStorage;
+const thisTab = () => sessionStorage;
+
+let saved = get(thisTab, SLOT);
+/** Without it, everything goes when the tab is closed. */
+let remembers = !saved;
+saved ??= get(always, SLOT);
+const save = () => put(remembers ? always : thisTab, SLOT, saved);
 
 function look() {
   document.documentElement.dataset.theme = { LIGHT: 'light', DARK: 'dark' }[saved?.theme] ?? 'auto';
@@ -92,7 +102,20 @@ function enter(message) {
   extension.hidden = !signers.hasExtension();
   // Extensions may arrive a little later than the page.
   if (extension.hidden) setTimeout(() => { extension.hidden = !signers.hasExtension(); }, 700);
-  card(h('h1', {}, 'Mimamori'), note(t('intro')), extension, button(t('amber'), enterWithAmber), withBunker, error, note(t('key_note')));
+  card(h('h1', {}, 'Mimamori'), note(t('intro')), ...remembering(), extension, button(t('amber'), enterWithAmber), withBunker, error, ...(saved ? [button(t('back'), () => start(false))] : []), note(t('key_note')));
+}
+
+/** Whether to stay inside after closing the tab. Not while reading a newer copy: it was already chosen. */
+function remembering() {
+  if (saved) return [];
+  const text = note('');
+  const options = [true, false].map((on) => button(t(on ? 'yes' : 'no'), () => { remembers = on; draw(); }));
+  const draw = () => {
+    options.forEach((o, i) => o.setAttribute('aria-pressed', remembers === !i));
+    text.textContent = t(remembers ? 'remember_yes' : 'remember_no');
+  };
+  draw();
+  return [h('b', { id: 'remember' }, t('remember')), h('div.seg', { role: 'group', ariaLabelledby: 'remember' }, ...options), text];
 }
 
 function askApproval(url) {
@@ -146,10 +169,13 @@ function askPassword(text, copy, account) {
 }
 
 function begin(text, copy, account) {
-  const { cameras, theme, accent } = backup.read(text);
-  saved = { secret: saved?.account === account ? saved.secret : bytesToHex(generateSecretKey()), account, copyAt: copy.created_at, cameras, theme, accent };
+  const { cameras: list, theme, accent } = backup.read(text);
+  const before = saved?.account === account ? saved : null;
+  const kept = remembers ? get(always, KEPT)?.[account] : null;
+  saved = { secret: before?.secret ?? kept ?? bytesToHex(generateSecretKey()), account, copyAt: copy.created_at, cameras: list, theme, accent };
   save();
-  start(true);
+  // After reading it again, only new cameras have to accept this browser.
+  start(!before || list.some((c) => !before.cameras.some((b) => b.pubkey === c.pubkey)));
 }
 
 // The cameras
@@ -163,6 +189,7 @@ let chosen = null;
 let view = null;
 
 function start(isNew) {
+  pause();
   look();
   const secret = hexToBytes(saved.secret);
   const me = { secret, pubkey: getPublicKey(secret), name: browserName() };
@@ -183,16 +210,57 @@ function start(isNew) {
   if (isNew) permit(); else main();
 }
 
-function leave() {
-  if (!confirm(t('leave_question'))) return;
+function pause() {
+  if (!relays) return;
   clearInterval(ticker);
   cameras.forEach((c) => c.stop());
   setTimeout((old) => old.close(), 500, relays);
+  relays = null;
   cameras = [];
   view = null;
-  saved = null;
-  try { localStorage.removeItem(SLOT); } catch { /* nothing kept */ }
-  enter();
+}
+
+function leave() {
+  const go = (forget) => {
+    dialog.close();
+    pause();
+    const kept = get(always, KEPT) ?? {};
+    if (forget) delete kept[saved.account];
+    else kept[saved.account] = saved.secret;
+    if (remembers) put(always, KEPT, Object.keys(kept).length ? kept : null);
+    saved = null;
+    save();
+    remembers = true;
+    enter();
+  };
+  // Without remembering, there is nothing to keep.
+  const dialog = h('dialog.ask', { ariaLabel: t('leave_title') },
+    h('h2', {}, t('leave_title')),
+    note(t(remembers ? 'leave_note' : 'leave_note_tab')),
+    ...(remembers ? [button(t('leave'), () => go(false), '.main'), button(t('leave_forget'), () => go(true))] : [button(t('leave'), () => go(true), '.main')]),
+    button(t('cancel'), () => dialog.close()));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/** Reads the copy again, for cameras added since. The key of this browser stays. */
+async function refresh(say) {
+  say(t('wait'));
+  const copy = await backup.find(saved.account);
+  if (!copy) return say(t(copy === null ? 'no_copy' : 'no_network'));
+  if (copy.created_at <= saved.copyAt) return say(t('up_to_date'));
+  // To open it, the account is needed again: at once with an extension, or entering.
+  const signer = signers.hasExtension() ? await signers.extension().catch(() => null) : null;
+  pause();
+  if (signer?.pubkey === saved.account) {
+    card(h('h1', {}, 'Mimamori'), note(t('wait')));
+    try {
+      const text = await signer.decrypt(copy.content);
+      return backup.isLocked(text) ? askPassword(text, copy, saved.account) : begin(text, copy, saved.account);
+    } catch (e) { console.warn('Mimamori: cannot open the copy', e); }
+  }
+  enter(t('enter_again'));
 }
 
 /** Until each camera has accepted this browser. */
@@ -431,6 +499,13 @@ function main() {
     return { camera, name, state, element: item(() => go(section, camera.pubkey), h('span.dot'), name, state) };
   });
   all.hidden = cameras.length < 2;
+  const said = h('p.said.muted', { role: 'status' });
+  const again = item(async () => {
+    again.disabled = true;
+    await refresh((text) => { said.textContent = text; });
+    again.disabled = false;
+  }, icon('refresh'), t('refresh'));
+  again.classList.add('refresh');
   const title = h('h2');
   const tiles = cameras.map(tile);
   const grid = h('div.tiles', {}, ...tiles.map((x) => x.element));
@@ -475,6 +550,7 @@ function main() {
       h('nav', { ariaLabel: t('sections') }, live, clips),
       h('h2.small', {}, t('cameras')),
       h('div.cameras', {}, all, ...side.map((s) => s.element)),
+      again, said,
       h('button.item.leave', { type: 'button', onclick: leave }, icon('leave'), h('span', {}, t('leave')))),
     h('main.content', {}, title, grid, bar.element, list.element)));
   view.update();

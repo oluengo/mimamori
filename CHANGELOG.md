@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0
+
+Update both phones.
+
+- Recordings: with little space left, the camera no longer deletes those of the last 24 hours nor the 20 newest, and none if that would not be enough. It says so on its screen and to the viewers.
+- A recording that cannot be saved in the gallery is kept, and tried again.
+- Updates: they work again on Android 9 and 10, the file is checked against the SHA-256 on GitHub, and each problem has its own message.
+- Browsers are listed apart in "People and permissions", with when they were last used. After 30 days without being used they have to ask for permission again.
+- An alert by message that no relay takes is tried again for an hour, or as soon as there is a network.
+- Relays without encryption (ws://) are only accepted in private addresses, Tailscale and Tor.
+- Web viewer: "Remember this browser", "Update cameras", signing out without losing the permission, and the box of a movement in its place.
+
 ## 0.11.2
 
 - Tor: after a minute without use, or when the phone changed network, the app could not get through Tor again until it was closed ("failed to connect to 127.0.0.1"). It happened when linking a camera again, for example.

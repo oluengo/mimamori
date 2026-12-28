@@ -53,6 +53,8 @@ data class Peer(
     val master: Boolean = false,
     /** Only used by the camera: it is a browser. */
     val web: Boolean = false,
+    /** Only used by the camera: when a browser was last used, or 0 if it is not known. */
+    val seen: Long = 0,
 )
 
 /** Settings of this phone. Nostr keys are encrypted with a key held by the Android Keystore. */
@@ -238,7 +240,7 @@ class Store(context: Context) {
             fun text(key: String) = peer[key]?.jsonPrimitive?.content.orEmpty()
             // Viewers linked before permissions existed could do everything.
             val permissions = if ("can" in peer) Permission.parse(text("can")) else setOf(Permission.FULL)
-            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"), text("notify") == "true", text("tor") == "true", text("move").toLongOrNull() ?: 0, text("other"), text("master") == "true", text("web") == "true")
+            Peer(text("pubkey"), text("name"), text("relay"), permissions, text("alerts"), text("notify") == "true", text("tor") == "true", text("move").toLongOrNull() ?: 0, text("other"), text("master") == "true", text("web") == "true", text("seen").toLongOrNull() ?: 0)
         }
     }.getOrDefault(emptyList())
 
@@ -258,6 +260,7 @@ class Store(context: Context) {
                         "other" to JsonPrimitive(it.other),
                         "master" to JsonPrimitive(it.master),
                         "web" to JsonPrimitive(it.web),
+                        "seen" to JsonPrimitive(it.seen),
                     ),
                 )
             },

@@ -129,7 +129,7 @@ class Linking(context: Context, private val scope: CoroutineScope) {
 
     fun approve(permissions: Set<Permission>) {
         val request = _state.value.request ?: return
-        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name, permissions = permissions, tor = request.tor, web = request.web))
+        saveViewers(store.viewers.filter { it.pubkey != request.pubkey } + Peer(request.pubkey, request.name, permissions = permissions, tor = request.tor, web = request.web, seen = if (request.web) System.currentTimeMillis() else 0))
         reply(request.pubkey, request.nonce, Pairing.ACCEPT)
         _state.update { it.copy(request = null) }
     }
@@ -162,7 +162,7 @@ class Linking(context: Context, private val scope: CoroutineScope) {
             Pairing.CANCEL -> if (isCurrent) _state.update { it.copy(request = null) }
             Pairing.REQUEST -> when {
                 message.nonce in rejected -> reply(event.pubkey, message.nonce, Pairing.REJECT)
-                store.viewers.any { it.pubkey == event.pubkey } -> {
+                store.viewers.approved(event.pubkey) -> {
                     // It may have been accepted from the other place.
                     if (isCurrent) _state.update { it.copy(request = null) }
                     // It may have changed from one way to the other.

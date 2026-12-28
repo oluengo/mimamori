@@ -18,7 +18,7 @@ object People {
         people.map {
             JsonObject(
                 mapOf("pubkey" to JsonPrimitive(it.pubkey), "name" to JsonPrimitive(it.name), "can" to JsonPrimitive(Permission.text(it.permissions)),
-                    "tor" to JsonPrimitive(it.tor), "move" to JsonPrimitive(it.move), "master" to JsonPrimitive(it.master), "web" to JsonPrimitive(it.web),
+                    "tor" to JsonPrimitive(it.tor), "move" to JsonPrimitive(it.move), "master" to JsonPrimitive(it.master), "web" to JsonPrimitive(it.web), "seen" to JsonPrimitive(it.seen),
                 ),
             )
         },
@@ -31,7 +31,7 @@ object People {
             fun more(key: String) = it.jsonObject[key]?.jsonPrimitive?.content.orEmpty()
             Peer(
                 text("pubkey"), text("name").take(40), permissions = Permission.parse(text("can")),
-                tor = more("tor") == "true", move = more("move").toLongOrNull() ?: 0, master = more("master") == "true", web = more("web") == "true",
+                tor = more("tor") == "true", move = more("move").toLongOrNull() ?: 0, master = more("master") == "true", web = more("web") == "true", seen = more("seen").toLongOrNull() ?: 0,
             )
         }.getOrNull()
     }
@@ -50,7 +50,8 @@ data class CameraInfo(val settings: Map<String, String>, val people: List<Peer>)
                 "night" to status.night.name,
                 "web" to (status.web == true).toString(),
             ),
-            people,
+            // When each browser was used changes all the time, and is of no use in a copy.
+            people.map { it.copy(seen = 0) },
         )
 
         fun parse(json: JsonElement): CameraInfo = CameraInfo(
