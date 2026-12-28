@@ -315,6 +315,8 @@ function tile(camera) {
 
   function place() {
     const { videoWidth: w, videoHeight: height, clientWidth, clientHeight } = camera.video;
+    // Alone on a phone, the frame is as the picture: without black on the sides.
+    if (w) element.style.setProperty('--ratio', w / height);
     box.hidden = !camera.motion || !w || camera.state !== 'live';
     if (box.hidden) return;
     const scale = Math.min(clientWidth / w, clientHeight / height);
@@ -325,6 +327,7 @@ function tile(camera) {
   }
 
   new ResizeObserver(place).observe(camera.video);
+  camera.video.addEventListener('resize', place);
 
   return {
     camera, element,
@@ -369,7 +372,9 @@ function controls() {
     update(camera) {
       const { status } = camera;
       const live = camera.state === 'live' && !!status;
-      watch.set(t(status?.armed ? 'pause' : 'watch'), camera.can('WATCH'), status?.armed, live);
+      // It says how it is, like the others with their color.
+      watch.set(t(status?.armed ? 'armed' : 'paused'), camera.can('WATCH'), status?.armed, live);
+      watch.element.title = t(status?.armed ? 'pause' : 'watch');
       record.set(t(status?.hand ? 'stop' : 'record'), camera.can('FULL'), status?.hand, live);
       flash.set(t('flash'), !!status?.hasTorch && camera.can('NIGHT'), status?.torch, live);
       capture.set(t('capture'), true, false, live);
@@ -495,7 +500,8 @@ function main() {
   const all = item(() => go(section, null), h('span.dot.none'), h('span.grow', {}, t('all')));
   const side = cameras.map((camera) => {
     const name = h('span.grow');
-    const state = h('span.muted');
+    // To the eye, the color of the dot is enough.
+    const state = h('span.spoken');
     return { camera, name, state, element: item(() => go(section, camera.pubkey), h('span.dot'), name, state) };
   });
   all.hidden = cameras.length < 2;
@@ -509,6 +515,18 @@ function main() {
   const title = h('h2');
   const tiles = cameras.map(tile);
   const grid = h('div.tiles', {}, ...tiles.map((x) => x.element));
+  /** One or two are shown as large as they fit: side by side, or one over the other. */
+  const fit = () => {
+    const few = tiles.filter((x) => !x.element.hidden).length;
+    const room = grid.parentElement;
+    const wide = matchMedia('(min-width: 761px)').matches;
+    if (!room || !wide || few > 2 || grid.classList.contains('alone')) return void (grid.style.gridTemplateColumns = '');
+    const space = getComputedStyle(room);
+    const width = room.clientWidth - parseFloat(space.paddingLeft) - parseFloat(space.paddingRight);
+    const height = room.clientHeight - (grid.offsetTop - room.offsetTop) - parseFloat(space.paddingBottom);
+    const over = Math.min(width, ((height - 16) / 2) * (16 / 9));
+    grid.style.gridTemplateColumns = over > (width - 16) / 2 ? `${over}px` : '1fr 1fr';
+  };
   const bar = controls();
   const list = clipList();
   const only = cameras.length === 1 ? cameras[0].pubkey : null;
@@ -525,7 +543,8 @@ function main() {
       for (const s of side) {
         s.name.textContent = s.camera.name;
         s.element.dataset.state = stateOf(s.camera);
-        s.state.textContent = t(stateOf(s.camera));
+        s.state.textContent = `, ${t(stateOf(s.camera))}`;
+        s.element.title = `${s.camera.name}: ${t(stateOf(s.camera))}`;
         s.element.setAttribute('aria-pressed', s.camera.pubkey === one);
       }
       title.textContent = one ? shown[0].name : t(isLive ? 'all_cameras' : 'all_clips');
@@ -539,6 +558,7 @@ function main() {
         x.element.hidden = !visible(x);
         x.camera.show(visible(x) && !document.hidden);
       }
+      if (isLive) fit();
       for (const x of tiles) if (visible(x)) x.update(!!one);
       if (isLive && one) bar.update(shown[0]);
       if (!isLive) list.update(shown);

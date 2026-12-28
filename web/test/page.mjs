@@ -38,7 +38,7 @@ export async function open(names, { width = 1440, height = 860, saved = {} } = {
     else response.writeHead(404).end();
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--lang=en'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', `--lang=${process.env.PAGE_LANG ?? 'en'}`] });
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   const data = { secret: '01'.repeat(32), account: 'aa'.repeat(32), copyAt: 1, cameras: names.map((name, i) => ({ pubkey: String(i + 1).repeat(64), name })), ...saved };

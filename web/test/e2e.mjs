@@ -64,9 +64,9 @@ try {
   await until('the number', "document.querySelector('.number')?.textContent.length === 4");
   await until('live video', "(() => { const v = document.querySelector('.tile video'); return v?.videoWidth > 0 && v.currentTime > 1; })()", 120_000);
   await until('its state', "document.querySelector('.tile .name').textContent === 'Paused'");
-  await click('Watch');
+  await click('Paused');
   await until('keeping watch', "document.querySelector('.tile .name').textContent === 'Watching'");
-  await click('Pause');
+  await click('Watching');
   await until('paused', "document.querySelector('.tile .name').textContent === 'Paused'");
   await click('Record');
   await until('recording', "document.querySelector('.tile .name').textContent === 'Recording'");
@@ -82,7 +82,7 @@ try {
   await page.reload();
   await until('live video after coming back', "(() => { const v = document.querySelector('.tile video'); return v?.videoWidth > 0 && v.currentTime > 1; })()");
   // The app is waiting for this last order.
-  await click('Watch');
+  await click('Paused');
   await until('keeping watch at the end', "document.querySelector('.tile .name').textContent === 'Watching'");
   step('DONE');
 } catch (error) {

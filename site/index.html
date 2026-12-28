@@ -57,7 +57,9 @@ code { font: .86em var(--mono); background: var(--accent-bg); padding: .1rem .35
 .btn.p { background: var(--accent); border-color: var(--accent); color: light-dark(#fff, #0E1220); }
 .btn:hover { filter: brightness(.97); }
 .btn svg { width: 1.15rem; height: 1.15rem; flex: none; }
-.warn { margin-top: 1.4rem; background: var(--amber-bg); color: light-dark(#6B3A07, #F7D59C); border-radius: 14px; padding: .8rem 1rem; font-size: .92rem; max-width: 36rem; }
+.hero .id { display: flex; align-items: center; gap: 1rem; }
+.hero .id .beta { margin: 0; }
+.hero .warn { margin: 1.6rem 0 0; font-size: .92rem; background: var(--amber-bg); color: light-dark(#6B3A07, #F7D59C); border-radius: 14px; padding: .8rem 1rem; font-size: .92rem; max-width: 36rem; }
 @media (max-width: 820px) { .hero { grid-template-columns: 1fr; gap: 2rem; } }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: .8rem; align-items: center; }
 .phone { background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 1.1rem; text-align: center; box-shadow: 0 18px 50px -26px rgba(17,24,39,.4); }
@@ -131,7 +133,7 @@ footer a { color: var(--muted); }
 <main class="wrap">
 	<div class="hero">
 		<div>
-			<img class="icon" src="icon.svg" alt=""><span class="beta">Beta</span>
+			<div class="id"><img class="icon" src="icon.svg" alt=""><span class="beta">Beta</span></div>
 			<h1>An old phone as <span>your home camera</span></h1>
 			<p>Leave an old Android phone at home and watch it from the one you carry, or from a browser. No cloud: the two phones talk directly over <a href="https://tailscale.com">Tailscale</a> or <a href="https://www.torproject.org">Tor</a>, and Nostr helps them find each other.</p>
 			<div class="cta">
