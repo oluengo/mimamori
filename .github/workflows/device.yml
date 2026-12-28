@@ -45,7 +45,7 @@ jobs:
             adb root
             sleep 5
             adb wait-for-device
-            adb shell ip addr add 100.101.102.103/32 dev eth0 || true
+            adb shell ip addr add 100.101.102.103/32 dev wlan0 || true
             adb shell ip addr | grep 'inet '
             adb logcat -c
             adb reverse tcp:4869 tcp:4869

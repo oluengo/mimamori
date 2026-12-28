@@ -18,7 +18,9 @@ import org.junit.Test
 class ShotsTest {
     @get:Rule val p: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS)
     private val ui get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private fun demo(x: String) { ui.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $x").close(); Thread.sleep(300) }
     private fun shot(name: String) {
+        ui.executeShellCommand("settings put global sysui_demo_allowed 1").close(); demo("enter"); demo("clock -e hhmm 1000"); demo("notifications -e visible false"); demo("battery -e level 100 -e plugged false"); demo("network -e wifi show -e level 4"); Thread.sleep(700)
         val b = ui.takeScreenshot()
         val s = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), 900, 900 * b.height / b.width, true)
         val o = java.io.ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 88, o)
@@ -70,7 +72,6 @@ class ShotsTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("watching") { CameraService.state.value.watching > 0 }
             Thread.sleep(4000); tap("Not now"); Thread.sleep(3000); shot("d1live")
-            tap("Low light"); shot("d2low"); ui.executeShellCommand("input keyevent 4").close(); Thread.sleep(1500)
             tap("Clips"); Thread.sleep(8000); shot("d3clips"); tap("Settings"); shot("d4settings")
         }
         store.mode = null; CameraService.stop(app); Thread.sleep(2000)
