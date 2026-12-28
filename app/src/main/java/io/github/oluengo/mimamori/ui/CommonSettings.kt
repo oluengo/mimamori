@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.oluengo.mimamori.BuildConfig
 import io.github.oluengo.mimamori.CITRINE_PORT
 import io.github.oluengo.mimamori.CameraService
@@ -151,10 +152,11 @@ fun PrivacyPage(mode: Mode) {
         Mode.CAMERA -> store.web || store.viewers.any { it.alerts.isNotEmpty() }
         Mode.VIEWER -> store.account != null
     }
+    val service by CameraService.state.collectAsStateWithLifecycle()
     Section(stringResource(R.string.connects_to)) {
         Destination("Tailscale", tailscale, stringResource(R.string.uses_tailscale))
         val citrine = when (mode) {
-            Mode.CAMERA -> CameraService.state.value.relayUp || store.viewers.any { !it.tor }
+            Mode.CAMERA -> service.relayUp || store.viewers.any { !it.tor }
             Mode.VIEWER -> store.cameras.any { !Tor.isOnion(it.relay) }
         }
         Destination("Citrine", citrine, stringResource(R.string.uses_citrine))
