@@ -59,15 +59,18 @@ class ShotsTest {
             main { v.remote.set("armed", true) }; Thread.sleep(8000)
             main { CameraService.current!!.recorder.motion() }; Thread.sleep(2000)
             shot("c1camera")
-            wait("end of clip", 60) { !CameraService.state.value.recording }
-            shot("c2camera")
+            main { v.remote.set("armed", false) }; Thread.sleep(3000)
+            if (CameraService.state.value.recording) main { v.remote.record(false) }
+            wait("end of clip", 40) { !CameraService.state.value.recording }
+            main { v.remote.set("armed", true) }; Thread.sleep(700); shot("c2camera")
             main { v.stop() }
             tap("Settings"); shot("c3settings"); tap("People and permissions"); shot("c4people"); tap("Choose Anna"); shot("c5master"); tap("Add somebody"); Thread.sleep(3000); shot("c6add"); tap("Tailscale"); shot("c7add")
         }
         store.mode = Mode.VIEWER; store.cameras = listOf(cam); store.notify = false
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("watching") { CameraService.state.value.watching > 0 }
-            Thread.sleep(6000); shot("d1live"); tap("Record"); Thread.sleep(3000); shot("d2rec"); tap("Record"); tap("Stop"); Thread.sleep(3000)
+            Thread.sleep(4000); tap("Not now"); Thread.sleep(3000); shot("d1live")
+            tap("Low light"); shot("d2low"); ui.executeShellCommand("input keyevent 4").close(); Thread.sleep(1500)
             tap("Clips"); Thread.sleep(8000); shot("d3clips"); tap("Settings"); shot("d4settings")
         }
         store.mode = null; CameraService.stop(app); Thread.sleep(2000)

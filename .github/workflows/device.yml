@@ -42,6 +42,11 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           script: |
+            adb root
+            sleep 5
+            adb wait-for-device
+            adb shell ip addr add 100.101.102.103/32 dev eth0 || true
+            adb shell ip addr | grep 'inet '
             adb logcat -c
             adb reverse tcp:4869 tcp:4869
             adb reverse tcp:4870 tcp:4870
@@ -59,13 +64,3 @@ jobs:
       - if: failure()
         run: cat relay.log; find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +
 
-  zapstore:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-      - run: go install github.com/zapstore/zsp/cmd/zsp@v2.2.0 || (git clone -q --depth 1 -b v2.2.0 https://github.com/zapstore/zsp /tmp/z && cd /tmp/z && go build -o ~/go/bin/zsp ./cmd/zsp)
-      - run: ~/go/bin/zsp check --json || true
-      - run: ~/go/bin/zsp check || true
