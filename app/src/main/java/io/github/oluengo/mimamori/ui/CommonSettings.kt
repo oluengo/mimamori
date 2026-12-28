@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.oluengo.mimamori.BuildConfig
 import io.github.oluengo.mimamori.CITRINE_PORT
+import io.github.oluengo.mimamori.CameraService
 import io.github.oluengo.mimamori.Mode
 import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
@@ -152,7 +153,11 @@ fun PrivacyPage(mode: Mode) {
     }
     Section(stringResource(R.string.connects_to)) {
         Destination("Tailscale", tailscale, stringResource(R.string.uses_tailscale))
-        Destination("Citrine", mode == Mode.CAMERA || store.cameras.any { !Tor.isOnion(it.relay) }, stringResource(R.string.uses_citrine))
+        val citrine = when (mode) {
+            Mode.CAMERA -> CameraService.state.value.relayUp || store.viewers.any { !it.tor }
+            Mode.VIEWER -> store.cameras.any { !Tor.isOnion(it.relay) }
+        }
+        Destination("Citrine", citrine, stringResource(R.string.uses_citrine))
         val tor = when (mode) {
             Mode.CAMERA -> store.viewers.any { it.tor }
             Mode.VIEWER -> store.cameras.any { Tor.isOnion(it.relay) }
