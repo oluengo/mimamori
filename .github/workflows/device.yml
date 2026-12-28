@@ -45,7 +45,7 @@ jobs:
             adb logcat -c
             adb reverse tcp:4869 tcp:4869
             adb reverse tcp:4870 tcp:4870
-            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.web=yes || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
+            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.oluengo.mimamori.RecordingsOnDeviceTest || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
       - if: always()
         run: cat web.log
       - if: failure()

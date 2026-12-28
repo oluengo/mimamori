@@ -6,12 +6,18 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.annotation.VisibleForTesting
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 
 /** Saves pictures and videos in this phone's "Mimamori" folders, where any app can open them. */
 object Gallery {
+    /** For the device tests: as if there were no room, for example. */
+    @VisibleForTesting @Volatile var fails = false
+
     fun save(context: Context, name: String, video: Boolean, write: (OutputStream) -> Unit): Uri {
+        if (fails) throw IOException("test")
         val folder = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
         if (Build.VERSION.SDK_INT < 29) {
             // Older Android would need a storage permission for the shared folders.
