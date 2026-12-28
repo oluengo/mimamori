@@ -217,7 +217,9 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
             Fact(stringResource(R.string.battery), "${phone.level} %" + if (phone.charging) " ⚡" else "")
             Fact(stringResource(R.string.temperature), "%.0f °C".format(phone.temperature))
         }
-        if (service.running) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
+        // Citrine and Tailscale only matter to those who do not come through Tor.
+        val direct = store.viewers.any { !it.tor }
+        if (service.running && (service.relayUp || direct)) Health(service.relayUp, stringResource(if (service.relayUp) R.string.citrine_ok else R.string.citrine_down))
         // Only if somebody comes that way.
         if (service.running && remember(service) { store.viewers.any { it.tor } }) {
             val onion by CameraOnion.address.collectAsStateWithLifecycle()
@@ -234,8 +236,7 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
             // While it starts, without asking.
             if (console || onion == null) TorConsole()
         }
-        // Unless everybody comes through Tor.
-        hasTailscale?.takeIf { it || store.viewers.isEmpty() || store.viewers.any { viewer -> !viewer.tor } }?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
+        hasTailscale?.takeIf { it || direct }?.let { up -> Health(up, stringResource(if (up) R.string.tailscale_up else R.string.tailscale_down)) }
     }
     if (service.running) {
         MainButton(stringResource(if (service.armed) R.string.pause else R.string.watch), Modifier.fillMaxWidth()) {

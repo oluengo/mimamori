@@ -6,13 +6,13 @@
     <string name="mode_camera_text">Stays at home, keeps watch and stores the clips.</string>
     <string name="mode_viewer">Viewer</string>
     <string name="mode_viewer_text">To see the camera from this phone.</string>
-    <string name="mode_note">Both phones must be on your Tailscale network. You can change the mode later.</string>
+    <string name="mode_note">The phones connect over Tailscale, or over Tor, already inside the app. You can change the mode later.</string>
     <string name="change_mode">Change mode</string>
     <string name="pair_scan_hint">Scan it with Mimamori in Viewer mode.</string>
     <string name="pair_qr">Pairing QR code</string>
     <string name="copy_code">Copy code</string>
     <string name="copied">Code copied</string>
-    <string name="no_tailscale">Tailscale is off on this phone. Turn it on to show the code.</string>
+    <string name="no_tailscale">Tailscale is off on this phone. Turn it on to show the code, or choose Tor.</string>
     <string name="camera_relay_down">Cannot reach Citrine on this phone. Check that it is running.</string>
     <string name="relay_refused">The relay refused the message: %1$s</string>
     <string name="ask_title">Let this phone see the camera?</string>
@@ -233,8 +233,8 @@
     <string name="no">No</string>
     <string name="close">Close</string>
     <string name="enter">Enter</string>
-    <string name="uses_tailscale">How the two phones reach each other. Mimamori only uses the connection it gives.</string>
-    <string name="uses_citrine">The relay on the camera’s phone. It carries short encrypted messages.</string>
+    <string name="uses_tailscale">One way for the phones to reach each other; the other is Tor. Mimamori only uses the connection it gives.</string>
+    <string name="uses_citrine">The relay on the camera’s phone, only needed with Tailscale. It carries short encrypted messages.</string>
     <string name="uses_relays_camera">Only with the web viewer on, or to send alerts. Everything encrypted.</string>
     <string name="uses_relays_viewer">Only with your Nostr account: your profile and the encrypted copy. Your picture comes from wherever you keep it.</string>
     <string name="uses_github">api.github.com, to look for new versions: once a day if it is on, or when you tap “Look now”.</string>

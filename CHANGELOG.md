@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- The first screen, "Privacy" and the code to add somebody say that the phones can connect over Tailscale or Tor, not only Tailscale.
+- The camera's screen no longer warns about Citrine or Tailscale when everybody comes through Tor.
+
 ## 0.12.0
 
 Update both phones.

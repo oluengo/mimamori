@@ -5,13 +5,13 @@
     <string name="mode_camera_text">Se queda en casa, vigila y guarda los clips.</string>
     <string name="mode_viewer">Visor</string>
     <string name="mode_viewer_text">Para ver la cámara desde este móvil.</string>
-    <string name="mode_note">Los dos móviles tienen que estar en tu red de Tailscale. Puedes cambiar de modo después.</string>
+    <string name="mode_note">Los móviles se conectan por Tailscale, o por Tor, que ya va dentro de la app. Puedes cambiar de modo después.</string>
     <string name="change_mode">Cambiar de modo</string>
     <string name="pair_scan_hint">Escanéalo con Mimamori en modo Visor.</string>
     <string name="pair_qr">Código QR para vincular</string>
     <string name="copy_code">Copiar código</string>
     <string name="copied">Código copiado</string>
-    <string name="no_tailscale">Tailscale está apagado en este móvil. Enciéndelo para que salga el código.</string>
+    <string name="no_tailscale">Tailscale está apagado en este móvil. Enciéndelo para que salga el código, o elige Tor.</string>
     <string name="camera_relay_down">No llego a Citrine en este móvil. Comprueba que está encendido.</string>
     <string name="relay_refused">El relé ha rechazado el mensaje: %1$s</string>
     <string name="ask_title">¿Dejar que este móvil vea la cámara?</string>
@@ -232,8 +232,8 @@
     <string name="no">No</string>
     <string name="close">Cerrar</string>
     <string name="enter">Entrar</string>
-    <string name="uses_tailscale">Para que los dos móviles se encuentren. Mimamori solo usa la conexión que da.</string>
-    <string name="uses_citrine">El relé del móvil de la cámara. Lleva mensajes cortos cifrados.</string>
+    <string name="uses_tailscale">Una forma de que los móviles se encuentren; la otra es Tor. Mimamori solo usa la conexión que da.</string>
+    <string name="uses_citrine">El relé del móvil de la cámara; solo hace falta con Tailscale. Lleva mensajes cortos cifrados.</string>
     <string name="uses_relays_camera">Solo con el visor web activado o para enviar avisos. Todo cifrado.</string>
     <string name="uses_relays_viewer">Solo con tu cuenta de Nostr: tu perfil y la copia cifrada. Tu foto viene de donde la tengas subida.</string>
     <string name="uses_github">api.github.com, para ver si hay versión nueva: una vez al día si está activado, o al tocar «Buscar ahora».</string>

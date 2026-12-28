@@ -3,7 +3,10 @@
 > [!WARNING]
 > **Mimamori is in beta.** Alerts depend on both phones being connected, and those by message on public relays. Things may break or change between versions, so do not rely on it for security.
 
-Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly over [Tailscale](https://tailscale.com), and use a Nostr relay running on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)) only to find each other.
+Turn an old Android phone into a home camera and watch it from your everyday phone. No cloud: the two phones talk directly, in one of two ways that you choose for each person:
+
+- **[Tailscale](https://tailscale.com):** faster. They find each other through a Nostr relay on the camera phone ([Citrine](https://github.com/greenart7c3/Citrine)).
+- **[Tor](https://www.torproject.org):** nothing else to install. It is inside the app.
 
 One app, two modes:
 
@@ -25,8 +28,8 @@ Beta, in development.
 ## Requirements
 
 - Android 8.0 or later on both phones
-- Both phones on the same Tailscale network, or nothing at all if you use Tor (see [Tor](#tor))
-- Citrine running on the camera phone, on its default port (4869), and reachable from the Tailscale network
+- With Tor, nothing else (see [Tor](#tor))
+- With Tailscale, both phones on the same Tailscale network, and Citrine running on the camera phone, on its default port (4869), and reachable from that network
 
 ## Install
 
@@ -34,7 +37,7 @@ Install the same APK on both phones from [Releases](https://github.com/oluengo/m
 
 ## How linking works
 
-1. The camera shows a QR with its public key and the Tailscale address of its relay (`nprofile`).
+1. The camera shows a QR with its public key and how to reach it: the Tailscale address of its relay (`nprofile`), or its Tor address.
 2. The viewer scans it and sends a request, encrypted for the camera (NIP-44, ephemeral kind 25050).
 3. Both phones show the same four digits. Approve on the camera if they match.
 

@@ -5,13 +5,13 @@
     <string name="mode_camera_text">Es queda a casa, vigila i desa els clips.</string>
     <string name="mode_viewer">Visor</string>
     <string name="mode_viewer_text">Per veure la càmera des d’aquest mòbil.</string>
-    <string name="mode_note">Els dos mòbils han de ser a la teva xarxa de Tailscale. Pots canviar de mode després.</string>
+    <string name="mode_note">Els mòbils es connecten per Tailscale, o per Tor, que ja va dins de l’app. Pots canviar de mode després.</string>
     <string name="change_mode">Canviar de mode</string>
     <string name="pair_scan_hint">Escaneja’l amb Mimamori en mode Visor.</string>
     <string name="pair_qr">Codi QR per vincular</string>
     <string name="copy_code">Copiar codi</string>
     <string name="copied">Codi copiat</string>
-    <string name="no_tailscale">Tailscale està apagat en aquest mòbil. Encén-lo perquè surti el codi.</string>
+    <string name="no_tailscale">Tailscale està apagat en aquest mòbil. Encén-lo perquè surti el codi, o tria Tor.</string>
     <string name="camera_relay_down">No arribo a Citrine en aquest mòbil. Comprova que està engegat.</string>
     <string name="relay_refused">El relé ha rebutjat el missatge: %1$s</string>
     <string name="ask_title">Deixar que aquest mòbil vegi la càmera?</string>
@@ -232,8 +232,8 @@
     <string name="no">No</string>
     <string name="close">Tancar</string>
     <string name="enter">Entrar</string>
-    <string name="uses_tailscale">Perquè els dos mòbils es trobin. Mimamori només fa servir la connexió que dona.</string>
-    <string name="uses_citrine">El relé del mòbil de la càmera. Porta missatges curts xifrats.</string>
+    <string name="uses_tailscale">Una manera que els mòbils es trobin; l’altra és Tor. Mimamori només fa servir la connexió que dona.</string>
+    <string name="uses_citrine">El relé del mòbil de la càmera; només cal amb Tailscale. Porta missatges curts xifrats.</string>
     <string name="uses_relays_camera">Només amb el visor web activat o per enviar avisos. Tot xifrat.</string>
     <string name="uses_relays_viewer">Només amb el teu compte de Nostr: el teu perfil i la còpia xifrada. La teva foto ve d’on la tinguis penjada.</string>
     <string name="uses_github">api.github.com, per veure si hi ha versió nova: un cop al dia si està activat, o en tocar «Buscar ara».</string>
