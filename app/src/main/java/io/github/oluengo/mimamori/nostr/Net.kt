@@ -96,7 +96,7 @@ object Net {
     private fun relays(lists: List<Event>, tag: String, wanted: (List<String>) -> Boolean) = lists.maxByOrNull { it.createdAt }?.tags.orEmpty()
         .filter { it.firstOrNull() == tag && it.size > 1 && wanted(it) }
         .map { it[1].trim().trimEnd('/') }
-        .filter { it.startsWith("wss://") || it.startsWith("ws://") }
+        .filter(RelayAddress::allowed)
         .distinct().take(MAX_RELAYS)
 
     private suspend fun <T> each(relays: List<String>, action: suspend (String) -> T): List<T> =

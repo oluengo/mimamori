@@ -16,6 +16,7 @@ import io.github.oluengo.mimamori.R
 import io.github.oluengo.mimamori.Store
 import io.github.oluengo.mimamori.Tailscale
 import io.github.oluengo.mimamori.account.Alerts
+import io.github.oluengo.mimamori.account.online
 import io.github.oluengo.mimamori.account.People
 import io.github.oluengo.mimamori.allows
 import io.github.oluengo.mimamori.changedBy
@@ -33,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -71,6 +73,7 @@ class CameraControl(
     private var nightNow = false
     private val alerts = Alerts(store.privateKey(Mode.CAMERA))
     private var alertedAt = 0L
+    private var alerting: Job? = null
     private var testedAt = 0L
 
     /** Adding somebody from the master's phone, while it lasts. */
@@ -90,6 +93,11 @@ class CameraControl(
     var lastMotion = 0L
         private set
 
+    /** As in [ClipStore]. */
+    val lowSpace get() = clips.lowSpace
+    var waiting = 0
+        private set
+
     val recorder = Recorder(
         context, egl, clips,
         onRecording = { WebRtc.onMain { recordingChanged(it) } },
@@ -102,17 +110,18 @@ class CameraControl(
         recorder.ignored = store.ignoredZone
         recorder.arm(store.armed)
         onLight(false, store.night)
-        countClips()
         scope.launch {
+            withContext(Dispatchers.IO) { clips.load() }
+            clipsChanged()
             while (isActive) {
-                val before = clips.list()
+                val before = Triple(clips.list(), clips.lowSpace, clips.waitingCount)
                 launch(Dispatchers.IO) {
                     runCatching {
                         clips.saveWaiting()
                         clips.clean()
                     }.onFailure { Log.w("Mimamori", "Cannot tidy up the clips", it) }
                 }.join()
-                if (clips.list() != before) clipsChanged()
+                if (Triple(clips.list(), clips.lowSpace, clips.waitingCount) != before) clipsChanged()
                 delay(5 * 60_000L)
             }
         }
@@ -207,9 +216,10 @@ class CameraControl(
             "set" -> set(order, can)
             "torch" -> setTorch((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
             "rec" -> setByHand((order["on"] as? JsonPrimitive)?.booleanOrNull == true)
-            "thumb" -> clips.thumbnail(text("id"))?.let {
-                val picture = Base64.encodeToString(it, Base64.NO_WRAP)
-                channels[viewer]?.send(message("thumb", "id" to JsonPrimitive(text("id")), "jpg" to JsonPrimitive(picture)).toString())
+            "thumb" -> scope.launch {
+                val id = text("id")
+                val picture = withContext(Dispatchers.IO) { clips.thumbnail(id)?.let { Base64.encodeToString(it, Base64.NO_WRAP) } } ?: return@launch
+                channels[viewer]?.send(message("thumb", "id" to JsonPrimitive(id), "jpg" to JsonPrimitive(picture)).toString())
             }
             "get" -> send(viewer, text("id"), (order["n"] as? JsonPrimitive)?.intOrNull ?: return)
             "alerts" -> setAlerts(viewer, text("to"))
@@ -305,22 +315,27 @@ class CameraControl(
         if (account.isEmpty() || now - testedAt < 5000) return
         testedAt = now
         scope.launch {
-            val sent = alerts.send(account, context.getString(R.string.alert_test, store.cameraName), tries = 1, fresh = true)
+            val sent = alerts.send(account, context.getString(R.string.alert_test, store.cameraName), fresh = true)
             val refused = sent.refused.joinToString(", ") { it.substringAfter("://") }
             channels[viewer]?.send(message("alert", "sent" to JsonPrimitive(sent.sent), "refused" to JsonPrimitive(refused)).toString())
         }
     }
 
-    /** One message every five minutes at most, however much moves. */
+    /** One message every five minutes at most, however much moves. It only counts once a relay takes it. */
     private fun alert() {
         val now = SystemClock.elapsedRealtime()
-        if (alertedAt != 0L && now - alertedAt < ALERT_EVERY) return
+        if (alerting?.isActive == true || alertedAt != 0L && now - alertedAt < ALERT_EVERY) return
         val accounts = store.viewers.filter { it.alerts.isNotEmpty() && it.permissions.allows(Permission.CLIPS) }.map { it.alerts }.distinct()
         if (accounts.isEmpty()) return
-        alertedAt = now
         val hour = DateUtils.formatDateTime(context, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_TIME)
         val text = context.getString(R.string.alert_motion, store.cameraName, hour)
-        accounts.forEach { account -> scope.launch { if (!alerts.send(account, text).sent) Log.w("Mimamori", "Alert not sent") } }
+        alerting = scope.launch {
+            accounts.forEach { account ->
+                launch {
+                    if (alerts.insist(account, text, online(context))) alertedAt = now else Log.w("Mimamori", "Alert not sent")
+                }
+            }
+        }
     }
 
     private fun set(order: JsonObject, can: Set<Permission>) {
@@ -405,6 +420,7 @@ class CameraControl(
             clipCount = all.size
             clipBytes = all.sumOf { it.size }
             lastMotion = all.firstOrNull { !it.byHand }?.start ?: 0
+            waiting = clips.waitingCount
         }
     }
 
@@ -458,6 +474,8 @@ class CameraControl(
             "web" to JsonPrimitive(store.web),
             "clips" to JsonPrimitive(if (seesClips) clipCount else 0),
             "bytes" to JsonPrimitive(if (seesClips) clipBytes else 0),
+            "low" to JsonPrimitive(clips.lowSpace ?: -1L),
+            "waiting" to JsonPrimitive(if (seesClips) waiting else 0),
             "battery" to JsonPrimitive(phone.level),
             "charging" to JsonPrimitive(phone.charging),
             "temp" to JsonPrimitive(phone.temperature),

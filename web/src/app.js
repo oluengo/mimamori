@@ -15,6 +15,7 @@ const ICONS = {
   record: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   flash: 'M13 2L5 13h6l-1 9 8-11h-6z',
   capture: 'M3 7h18v13H3zM8 7l2-3h4l2 3M12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  warning: 'M12 3L2 20h20zM12 10v4M12 17h.01',
   full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   leave: 'M14 4h6v16h-6M10 8l-4 4 4 4M6 12h10',
 };
@@ -236,12 +237,13 @@ function tile(camera) {
   const name = h('span.label.name');
   const facts = h('span.label.facts');
   const box = h('div.motion', { hidden: true });
+  const low = h('span.label.low', { hidden: true }, icon('warning'), t('low_space_short'));
   const text = h('p');
   const ask = button(t('ask'), () => { camera.askPermission(); permit(); });
   const cover = h('div.cover', {}, text, ask);
   const see = h('button.see', { type: 'button', onclick: () => go('live', camera.pubkey) });
   const flash = h('button.flash', { type: 'button', onclick: () => camera.torch(!camera.status.torch) }, icon('flash'));
-  const element = h('section.tile', {}, camera.video, box, cover, see, name, facts, flash);
+  const element = h('section.tile', {}, camera.video, box, cover, see, name, facts, low, flash);
 
   function place() {
     const { videoWidth: w, videoHeight: height, clientWidth, clientHeight } = camera.video;
@@ -253,6 +255,8 @@ function tile(camera) {
     const y = (clientHeight - height * scale) / 2;
     Object.assign(box.style, { left: `${x + left * w * scale}px`, top: `${y + top * height * scale}px`, width: `${(right - left) * w * scale}px`, height: `${(bottom - top) * height * scale}px` });
   }
+
+  new ResizeObserver(place).observe(camera.video);
 
   return {
     camera, element,
@@ -271,6 +275,7 @@ function tile(camera) {
       ask.hidden = camera.state !== 'denied';
       facts.hidden = !live || !status || !(alone || status.nightNow);
       facts.textContent = [status?.nightNow ? t('low_light') : null, alone && status ? `${status.lines}p` : null, alone && camera.delay != null ? `${camera.delay} ms` : null].filter(Boolean).join(' · ');
+      low.hidden = !live || !(status?.low >= 0);
       flash.hidden = alone || !live || !status?.hasTorch || !camera.can('NIGHT');
       flash.setAttribute('aria-pressed', !!status?.torch);
       flash.setAttribute('aria-label', `${t('flash')}, ${camera.name}`);
@@ -321,6 +326,7 @@ function takePicture({ video, name }) {
   }, 'image/jpeg', 0.92);
 }
 
+const size = (bytes) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(bytes / 1e9) + ' GB';
 const duration = (ms) => `${Math.floor(ms / 60_000)}:${String(Math.floor((ms / 1000) % 60)).padStart(2, '0')}`;
 const day = new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long' });
 const hour = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' });
@@ -335,21 +341,32 @@ function dayName(time) {
 
 /** The clips of one camera or of all, by day. Only drawn again when the list changes. */
 function clipList() {
-  const element = h('div.clips');
+  const warnings = h('div.warnings');
+  const days = h('div.clips');
+  const element = h('div.clips', {}, warnings, days);
+  let warned = '';
   const pictures = new Map();
   let drawn = '';
   const seen = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) e.target.wanted(); }), { rootMargin: '200px' });
   return {
     element,
     update(shown) {
+      const texts = shown.filter((c) => c.status).flatMap(({ name, status }) => [
+        status.low >= 0 && [t('low_space'), t('low_space_left').replace('{}', name).replace('{}', size(status.low))],
+        status.waiting > 0 && [`${name}: ${t(status.waiting === 1 ? 'waiting_one' : 'waiting').replace('{}', status.waiting)}`, t('waiting_note')],
+      ].filter(Boolean));
+      if (JSON.stringify(texts) !== warned) {
+        warned = JSON.stringify(texts);
+        warnings.replaceChildren(...texts.map(([title, text]) => h('div.warning', {}, icon('warning'), h('div', {}, h('b', {}, title), h('span', {}, text)))));
+      }
       const list = shown.filter((c) => c.can('CLIPS')).flatMap((camera) => (camera.clips ?? []).map((clip) => ({ camera, clip }))).sort((a, b) => b.clip.start - a.clip.start);
       const key = shown.length + list.map(({ camera, clip }) => camera.pubkey.slice(0, 8) + camera.name + clip.id).join();
-      if (key !== drawn || !element.childElementCount) {
+      if (key !== drawn || !days.childElementCount) {
         drawn = key;
         seen.disconnect();
         pictures.clear();
-        const days = Map.groupBy ? Map.groupBy(list, ({ clip }) => dayName(clip.start)) : list.reduce((m, x) => { const d = dayName(x.clip.start); return m.set(d, [...(m.get(d) ?? []), x]); }, new Map());
-        element.replaceChildren(...(list.length ? [...days].map(([title, items]) => h('section', {}, h('h3', {}, title), h('div.grid', {}, ...items.map(({ camera, clip }) => {
+        const byDay = Map.groupBy ? Map.groupBy(list, ({ clip }) => dayName(clip.start)) : list.reduce((m, x) => { const d = dayName(x.clip.start); return m.set(d, [...(m.get(d) ?? []), x]); }, new Map());
+        days.replaceChildren(...(list.length ? [...byDay].map(([title, items]) => h('section', {}, h('h3', {}, title), h('div.grid', {}, ...items.map(({ camera, clip }) => {
           const picture = h('img', { alt: '', hidden: true });
           picture.wanted = () => camera.thumb(clip.id);
           pictures.set(picture, { camera, clip });
@@ -441,12 +458,13 @@ function main() {
       grid.classList.toggle('alone', !!one);
       list.element.hidden = isLive;
       bar.element.hidden = !isLive || !one;
+      const visible = (x) => isLive && shown.includes(x.camera);
+      // First all of them, because the size of each one depends on the others.
       for (const x of tiles) {
-        const visible = isLive && shown.includes(x.camera);
-        x.element.hidden = !visible;
-        x.camera.show(visible && !document.hidden);
-        if (visible) x.update(!!one);
+        x.element.hidden = !visible(x);
+        x.camera.show(visible(x) && !document.hidden);
       }
+      for (const x of tiles) if (visible(x)) x.update(!!one);
       if (isLive && one) bar.update(shown[0]);
       if (!isLive) list.update(shown);
     },

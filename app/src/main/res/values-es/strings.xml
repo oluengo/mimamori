@@ -95,7 +95,7 @@
     <string name="clip_length">Clip: 5 s antes y 15 s después del movimiento</string>
     <string name="resolution">Resolución</string>
     <string name="recording_note">15 fps, sin audio. 1080p gasta más y calienta más el móvil.</string>
-    <string name="cleaning_note">Los clips se borran a los 7 días o al pasar de 10 GB</string>
+    <string name="cleaning_note">Los clips se borran a los 7 días o al pasar de 10 GB. Si queda menos de 1 GB libre, se borran antes los más viejos, pero nunca los de las últimas 24 horas ni los 20 más nuevos.</string>
     <string name="camera_name">Nombre de la cámara</string>
     <string name="settings_offline">Conéctate a la cámara para cambiar sus ajustes.</string>
     <string name="this_phone">Este móvil</string>
@@ -347,4 +347,15 @@
     <string name="notify_test_text">Las notificaciones funcionan.</string>
     <string name="inbox_refused">Tu relé de mensajes no lo acepta: %1$s. Si está cerrado, cámbialo en tu app de Nostr, o puedes perder mensajes.</string>
     <string name="not_now">Ahora no</string>
+    <string name="low_space">Poco espacio: las grabaciones se pueden perder</string>
+    <string name="low_space_short">Poco espacio</string>
+    <string name="low_space_here">Quedan %1$s. Libera espacio en este móvil. Por esto no se borran las de las últimas 24 horas ni las 20 más nuevas.</string>
+    <string name="low_space_there">%1$s: quedan %2$s en el móvil de la cámara.</string>
+    <string name="waiting_here">Siguen en el móvil. Se vuelve a intentar solo.</string>
+    <string name="waiting_there">Siguen en el móvil de la cámara. Se vuelve a intentar solo.</string>
+    <plurals name="waiting_clips">
+        <item quantity="one">%1$d grabación sin guardar en la galería</item>
+        <item quantity="many">%1$d grabaciones sin guardar en la galería</item>
+        <item quantity="other">%1$d grabaciones sin guardar en la galería</item>
+    </plurals>
 </resources>

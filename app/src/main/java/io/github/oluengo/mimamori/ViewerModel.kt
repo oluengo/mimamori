@@ -8,6 +8,7 @@ import io.github.oluengo.mimamori.nostr.Event
 import io.github.oluengo.mimamori.nostr.Keys
 import io.github.oluengo.mimamori.nostr.Nip19
 import io.github.oluengo.mimamori.nostr.Relay
+import io.github.oluengo.mimamori.nostr.RelayAddress
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.randomBytes
 import io.github.oluengo.mimamori.nostr.unhex
@@ -49,7 +50,7 @@ class ViewerModel(app: Application) : AndroidViewModel(app) {
     fun connect(text: String) {
         if (attempt != null) return
         val profile = Nip19.parse(text)
-        val url = profile?.relays?.firstOrNull { it.startsWith("ws://") || it.startsWith("wss://") }
+        val url = profile?.relays?.firstOrNull(RelayAddress::allowed)
         if (profile == null || url == null) {
             _state.value = ViewerState.Scan(if (profile == null) ScanError.BAD_CODE else ScanError.NO_RELAY)
             return

@@ -46,7 +46,7 @@ class Relay(
     fun open() {
         if (closed) return
         resting = false
-        val request = runCatching { Request.Builder().url(url).build() }.getOrNull()
+        val request = if (RelayAddress.allowed(url)) runCatching { Request.Builder().url(url).build() }.getOrNull() else null
         if (request == null) {
             onConnected(false)
             return

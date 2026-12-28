@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -126,7 +127,8 @@ private fun Top(title: String?, status: CameraStatus?, live: LiveState, modifier
     val recording = status != null && status.recording != Recording.NONE
     // Who can change it has its button below.
     val moon = status?.nightNow == true && !status.can.allows(Permission.NIGHT)
-    if (title == null && !recording && !tor && !moon) return
+    val low = status?.lowSpace != null
+    if (title == null && !recording && !tor && !moon && !low) return
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent)))
@@ -142,6 +144,7 @@ private fun Top(title: String?, status: CameraStatus?, live: LiveState, modifier
             if (tor) Onion(live.live, 22.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { console = !console }, label = stringResource(R.string.by_tor))
             if (status != null && recording) RecordingTime(status.recordingSince)
         }
+        if (low) LowSpaceLabel(Modifier.offset(y = (-22).dp).padding(start = 18.dp))
         if (tor && live.live && console) TorConsole(Modifier.padding(horizontal = 16.dp).alpha(.92f))
     }
 }

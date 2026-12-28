@@ -50,33 +50,45 @@ data class Clip(val id: String, val start: Long, val durationMs: Long, val size:
 /** The camera's recordings: videos in Movies/Mimamori, and a private index with their thumbnails. */
 class ClipStore(private val context: Context) {
     private val index = AtomicFile(File(context.filesDir, "clips.json"))
-    private val thumbnails = File(context.filesDir, "thumbnails").apply { mkdirs() }
+    private val thumbnails by lazy { File(context.filesDir, "thumbnails").apply { mkdirs() } }
 
     /** Finished recordings on their way to the gallery. They stay here until it takes them. */
-    private val waiting = File(context.filesDir, "waiting").apply { mkdirs() }
-    private var clips: List<Clip> = runCatching {
-        Json.parseToJsonElement(String(index.readFully())).jsonArray.map { Clip.fromJson(it.jsonObject) }
-    }.getOrDefault(emptyList())
+    private val waiting by lazy { File(context.filesDir, "waiting").apply { mkdirs() } }
+    @Volatile private var clips: List<Clip> = emptyList()
+    private var loaded = false
 
-    /** Newest first. */
-    @Synchronized fun list(): List<Clip> = clips
+    /** Newest first. In memory, for any thread; empty until [load]. */
+    fun list(): List<Clip> = clips
+
+    /** Reads the index, once. This and everything below touches the disk: not on the main thread. */
+    @Synchronized fun load() {
+        if (loaded) return
+        clips = runCatching {
+            Json.parseToJsonElement(String(index.readFully())).jsonArray.map { Clip.fromJson(it.jsonObject) }
+        }.getOrDefault(emptyList())
+        waitingCount = waiting.list()?.size ?: 0
+        loaded = true
+    }
 
     /** How many the gallery has not taken yet. */
-    val waitingCount get() = waiting.list()?.size ?: 0
+    @Volatile var waitingCount = 0
+        private set
 
-    /** Less room than there should be, and no old recordings to delete. */
-    @Volatile var lowSpace = false
+    /** The bytes left, if there is less room than there should be and no old recordings to delete; or null. */
+    @Volatile var lowSpace: Long? = null
         private set
 
     /** Takes a finished recording, and the ones that were waiting, to the gallery. Slow: not on the main thread. */
     fun add(recording: File, start: Long, durationMs: Long, byHand: Boolean) {
         val file = File(waiting, "$start-$durationMs-$byHand.mp4")
         if (!recording.renameTo(file)) recording.copyTo(file, overwrite = true)
+        waitingCount = waiting.list()?.size ?: 0
         saveWaiting()
     }
 
     /** Whether all of them are in the gallery. */
     fun saveWaiting(): Boolean = synchronized(waiting) {
+        load()
         for (file in waiting.listFiles().orEmpty().sortedBy { it.name }) {
             val parts = file.nameWithoutExtension.split('-')
             val start = parts[0].toLong()
@@ -88,6 +100,7 @@ class ClipStore(private val context: Context) {
                 return false
             }
             file.delete()
+            waitingCount = waiting.list()?.size ?: 0
         }
         true
     }
@@ -128,14 +141,21 @@ class ClipStore(private val context: Context) {
 
     /** Deletes what [expired] says, and looks at how much room is left. */
     fun clean(now: Long = System.currentTimeMillis()) {
+        load()
         expired(list(), now, freeBytes()).forEach { delete(it.id) }
-        synchronized(waiting) { waiting.listFiles().orEmpty().filter { now - it.name.substringBefore('-').toLong() > MAX_AGE }.forEach { it.delete() } }
-        lowSpace = freeBytes() < MIN_FREE
+        synchronized(waiting) {
+            waiting.listFiles().orEmpty().filter { now - it.name.substringBefore('-').toLong() > MAX_AGE }.forEach { it.delete() }
+            waitingCount = waiting.list()?.size ?: 0
+        }
+        lowSpace = freeBytes().takeIf { it < MIN_FREE }
     }
 
     private fun freeBytes() = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
 
-    @Synchronized private fun find(id: String) = clips.find { it.id == id }
+    @Synchronized private fun find(id: String): Clip? {
+        load()
+        return clips.find { it.id == id }
+    }
 
     @Synchronized private fun forget(clip: Clip) {
         clips = clips.filter { it.id != clip.id }

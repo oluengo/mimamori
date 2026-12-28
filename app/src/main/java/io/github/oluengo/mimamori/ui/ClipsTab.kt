@@ -84,6 +84,18 @@ fun ClipsTab(sources: List<ClipSource>, batch: ClipBatch) {
         Player(playing.camera, playing.state.download!!, playing.canDelete)
         return
     }
+    Column {
+        val warned = sources.filter { source -> source.state.status?.let { it.lowSpace != null || it.waiting > 0 } == true }
+        if (warned.isNotEmpty()) Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(10.dp)) {
+            warned.forEach { ClipWarnings(it.name, it.state.status?.lowSpace, it.state.status?.waiting ?: 0) }
+        }
+        Box(Modifier.weight(1f)) { ClipList(sources, batch) }
+    }
+}
+
+@Composable
+private fun ClipList(sources: List<ClipSource>, batch: ClipBatch) {
+    val context = LocalContext.current
     val items = sources.flatMap { source -> source.state.clips.orEmpty().map { Item(source, it) } }.sortedByDescending { it.clip.start }
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {

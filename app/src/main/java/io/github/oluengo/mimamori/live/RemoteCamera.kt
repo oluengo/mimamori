@@ -65,6 +65,10 @@ data class CameraStatus(
     val master: Boolean,
     val clips: Int,
     val bytes: Long,
+    /** Bytes left in the camera's phone, if too few. */
+    val lowSpace: Long?,
+    /** Recordings the gallery has not taken yet. */
+    val waiting: Int,
     val battery: Int,
     val charging: Boolean,
     val temperature: Float,
@@ -95,6 +99,8 @@ data class CameraStatus(
                 master = json["master"]?.jsonPrimitive?.content == "true",
                 clips = value("clips").toInt(),
                 bytes = value("bytes").toLong(),
+                lowSpace = json["low"]?.jsonPrimitive?.content?.toLongOrNull()?.takeIf { it >= 0 },
+                waiting = json["waiting"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
                 battery = value("battery").toInt(),
                 charging = value("charging").toBoolean(),
                 temperature = value("temp").toFloat(),

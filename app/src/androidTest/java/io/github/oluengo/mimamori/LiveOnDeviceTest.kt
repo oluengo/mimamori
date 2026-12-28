@@ -100,6 +100,13 @@ class LiveOnDeviceTest {
     }
 
     @Test fun recordsAndSendsClips() {
+        // The clips' files are never read where the screens are drawn.
+        val slow = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val policy = android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites()
+            .penaltyListener(java.util.concurrent.Executors.newSingleThreadExecutor()) { violation ->
+                if (violation.stackTrace.any { "ClipStore" in it.className }) slow += violation.stackTrace.first { "ClipStore" in it.className }.toString()
+            }.build()
+        onMain { android.os.StrictMode.setThreadPolicy(policy) }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("the service") { CameraService.state.value.relayUp }
         }
@@ -156,6 +163,8 @@ class LiveOnDeviceTest {
         waitFor("the clips to be deleted") { fresh().isEmpty() }
         onMain { viewer.stop() }
         waitFor("the camera to rest") { CameraService.state.value.watching == 0 }
+        onMain { android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) }
+        assertEquals(emptyList<String>(), slow.distinct())
     }
 
     /** Brings the clip and checks that it is a proper video. */

@@ -43,7 +43,10 @@ class RecordingsOnDeviceTest {
         throw AssertionError("Timed out waiting for $what")
     }
 
-    private fun deleteAll() = ClipStore(app).run { list().forEach { delete(it.id) } }
+    private fun deleteAll() = ClipStore(app).run {
+        load()
+        list().forEach { delete(it.id) }
+    }
 
     @Before fun prepare() = deleteAll()
 
@@ -71,12 +74,12 @@ class RecordingsOnDeviceTest {
         clips.clean()
         assertEquals("left with $free free", 25, clips.list().size)
         assertTrue(clips.open(clips.list().last().id) != null)
-        assertTrue(clips.lowSpace)
+        assertTrue("${clips.lowSpace}", clips.lowSpace!! in 1..999_999_999)
 
         // With room again, there is nothing to warn about.
         filler.delete()
         clips.clean()
-        assertTrue(!clips.lowSpace && clips.list().size == 25)
+        assertTrue(clips.lowSpace == null && clips.list().size == 25)
     }
 
     @Test fun aFailureOfTheGalleryLosesNothing() {
@@ -97,7 +100,7 @@ class RecordingsOnDeviceTest {
         Gallery.fails = true
         record()
         Thread.sleep(4000)
-        assertEquals(0, CameraService.state.value.clips)
+        assertEquals(0 to 1, CameraService.state.value.run { clips to waiting })
         val kept = videos() - before
         assertEquals("the recording is still in the phone", 1, kept.size)
 
@@ -106,5 +109,6 @@ class RecordingsOnDeviceTest {
         record()
         waitFor("both") { CameraService.state.value.clips == 2 }
         assertTrue(!kept.single().exists())
+        assertEquals(0, CameraService.state.value.waiting)
     }
 }

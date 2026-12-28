@@ -30,4 +30,15 @@ class UpdaterTest {
         assertNull(Updater.newest(list(release("0.5.0", url = "https://example.com/mimamori-0.5.0.apk")), "0.4.0"))
         assertNull(Updater.newest("""[{"tag_name":"v0.5.0","assets":[]}]""", "0.4.0"))
     }
+
+    @Test fun checksTheFileAgainstGitHub() {
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        fun found(digest: String) = Updater.newest(list("""{"tag_name":"v0.5.0","assets":[{"browser_download_url":"${url("0.5.0")}","digest":$digest}]}"""), "0.4.0")!!.sha256
+        assertEquals(abc, found("\"sha256:$abc\""))
+        assertNull(found("null"))
+        assertNull(found("\"md5:1234\""))
+        val file = java.io.File.createTempFile("update", null).apply { writeText("abc") }
+        assertEquals(listOf(true, false, true), listOf(abc, abc.reversed(), null).map { Updater.sameDigest(file, it) })
+        file.delete()
+    }
 }

@@ -76,7 +76,7 @@ fun UpdateNotice(modifier: Modifier = Modifier) {
         Text(
             when {
                 progress != null -> stringResource(R.string.updating, progress)
-                state.failed -> stringResource(R.string.update_failed)
+                state.problem != null -> stringResource(R.string.update_failed)
                 else -> stringResource(R.string.update_available, release.version, BuildConfig.VERSION_NAME)
             },
             Modifier.padding(14.dp), color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp,
@@ -134,9 +134,9 @@ fun UpdatesPage(mode: Mode) {
             release != null -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Note(stringResource(if (state.failed) R.string.update_failed else R.string.update_found, release.version), color = Palette.text)
+                        Note(stringResource(if (state.problem != null) R.string.update_failed else R.string.update_found, release.version), color = Palette.text)
                     }
-                    LinkButton(stringResource(if (state.failed) R.string.retry else R.string.update), color = Palette.accent) { update(context) }
+                    LinkButton(stringResource(if (state.problem != null) R.string.retry else R.string.update), color = Palette.accent) { update(context) }
                 }
                 LinkButton(stringResource(R.string.whats_new)) { open(context, Updater.notes(release.version)) }
             }

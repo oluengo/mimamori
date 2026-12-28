@@ -42,7 +42,7 @@ data class BunkerAddress(val signer: String, val relays: List<String>, val secre
             val signer = Nip19.key(rest.substringBefore('?').trimEnd('/'))!!
             val values = rest.substringAfter('?', "").split('&').filter { '=' in it }
                 .map { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
-            val relays = values.filter { it.first == "relay" && (it.second.startsWith("wss://") || it.second.startsWith("ws://")) }.map { it.second }
+            val relays = values.filter { it.first == "relay" && RelayAddress.allowed(it.second) }.map { it.second }
             require(relays.isNotEmpty())
             BunkerAddress(signer, relays.distinct().take(5), values.find { it.first == "secret" }?.second?.takeIf { it.isNotBlank() })
         }.getOrNull()

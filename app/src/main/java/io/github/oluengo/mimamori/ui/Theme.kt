@@ -41,6 +41,8 @@ class Colors(dark: Boolean, accent: Accent) {
     val onAccent = if (dark) Color(0xFF0B0F0E) else Color.White
     val soft = if (dark) accent.darkSoft else accent.lightSoft
     val danger = if (dark) Color(0xFFFF8A80) else Color(0xFFB91C1C)
+    val warning = if (dark) Color(0xFF33270D) else Color(0xFFFEF3C7)
+    val onWarning = if (dark) Color(0xFFFBD38D) else Color(0xFF7A4B00)
 }
 
 private val LocalColors = staticCompositionLocalOf { Colors(false, Accent.BLUE) }
@@ -56,6 +58,8 @@ object Palette {
     val onAccent @Composable get() = LocalColors.current.onAccent
     val soft @Composable get() = LocalColors.current.soft
     val danger @Composable get() = LocalColors.current.danger
+    val warning @Composable get() = LocalColors.current.warning
+    val onWarning @Composable get() = LocalColors.current.onWarning
 
     /** Behind video, in both themes. */
     val dark = Color(0xFF2B2D31)

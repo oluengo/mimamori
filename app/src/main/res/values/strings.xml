@@ -96,7 +96,7 @@
     <string name="clip_length">Clip: 5 s before and 15 s after the movement</string>
     <string name="resolution">Resolution</string>
     <string name="recording_note">15 fps, no sound. 1080p uses more battery and heats the phone more.</string>
-    <string name="cleaning_note">Clips are deleted after 7 days or above 10 GB</string>
+    <string name="cleaning_note">Clips are deleted after 7 days or above 10 GB. With less than 1 GB free, the oldest go earlier, but never those of the last 24 hours nor the 20 newest.</string>
     <string name="camera_name">Camera name</string>
     <string name="settings_offline">Connect to the camera to change its settings.</string>
     <string name="this_phone">This phone</string>
@@ -346,4 +346,14 @@
     <string name="notify_test_text">Notifications work.</string>
     <string name="inbox_refused">Your message relay does not accept it: %1$s. If it is closed, change it in your Nostr app, or you may miss messages.</string>
     <string name="not_now">Not now</string>
+    <string name="low_space">Little space: recordings may be lost</string>
+    <string name="low_space_short">Little space</string>
+    <string name="low_space_here">%1$s left. Free up space on this phone. Those of the last 24 hours and the 20 newest are not deleted for this.</string>
+    <string name="low_space_there">%1$s: %2$s left on the camera’s phone.</string>
+    <string name="waiting_here">They are still on the phone. It will try again by itself.</string>
+    <string name="waiting_there">They are still on the camera’s phone. It will try again by itself.</string>
+    <plurals name="waiting_clips">
+        <item quantity="one">%1$d recording not saved in the gallery</item>
+        <item quantity="other">%1$d recordings not saved in the gallery</item>
+    </plurals>
 </resources>

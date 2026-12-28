@@ -186,6 +186,7 @@ private fun CameraHome(service: ServiceState, store: Store, onSettings: () -> Un
     }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
         UpdateNotice()
+        ClipWarnings(null, service.lowSpace, service.waiting)
         val status = when {
             !service.running -> R.string.state_off
             service.cameraError -> R.string.state_camera_error

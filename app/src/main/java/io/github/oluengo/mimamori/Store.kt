@@ -149,8 +149,8 @@ class Store(context: Context) {
 
     /** The version found last, to tell about it until it is installed. */
     var updateFound: Release?
-        get() = prefs.getString("update_found", null)?.split(" ")?.takeIf { it.size == 2 }?.let { Release(it[0], it[1]) }
-        set(value) = prefs.edit().putString("update_found", value?.let { "${it.version} ${it.url}" }).apply()
+        get() = prefs.getString("update_found", null)?.split(" ")?.takeIf { it.size in 2..3 }?.let { Release(it[0], it[1], it.getOrNull(2)) }
+        set(value) = prefs.edit().putString("update_found", value?.let { listOfNotNull(it.version, it.url, it.sha256).joinToString(" ") }).apply()
 
     var updateCheckedAt: Long
         get() = prefs.getLong("update_checked_at", 0)

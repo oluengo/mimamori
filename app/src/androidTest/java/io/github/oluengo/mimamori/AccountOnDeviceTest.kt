@@ -17,6 +17,7 @@ import io.github.oluengo.mimamori.nostr.Nip44
 import io.github.oluengo.mimamori.nostr.Relay
 import io.github.oluengo.mimamori.nostr.hex
 import io.github.oluengo.mimamori.nostr.unhex
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -164,6 +165,21 @@ class AccountOnDeviceTest {
         assertEquals(door.relay, store.cameras[1].relay)
     }
 
+    /** Without network when something moves: the message goes out when it comes back. */
+    @Test fun anAlertWaitsForTheNetwork() {
+        val account = Keys.publicKey(Keys.generate()).hex()
+        Net.defaults = listOf("ws://127.0.0.1:9")
+        runBlocking {
+            val back = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+            val sent = async(kotlinx.coroutines.Dispatchers.IO) { io.github.oluengo.mimamori.account.Alerts(Keys.generate()).insist(account, "Test", back, firstWait = 60_000) }
+            kotlinx.coroutines.delay(3000)
+            assertTrue(sent.isActive)
+            Net.defaults = listOf(url)
+            back.emit(Unit)
+            assertTrue(kotlinx.coroutines.withTimeout(20_000) { sent.await() })
+        }
+    }
+
     @Test fun aClosedMessageRelayDoesNotStopThem() {
         val other = Keys.generate()
         val account = Keys.publicKey(other).hex()
@@ -173,7 +189,7 @@ class AccountOnDeviceTest {
         )
         runBlocking {
             lists.forEach { assertEquals(1, Net.publish(listOf(url), it)) }
-            val result = io.github.oluengo.mimamori.account.Alerts(Keys.generate()).send(account, "Test", tries = 1)
+            val result = io.github.oluengo.mimamori.account.Alerts(Keys.generate()).send(account, "Test")
             assertEquals(io.github.oluengo.mimamori.account.Alerts.Result(true, listOf("ws://127.0.0.1:9")), result)
         }
     }

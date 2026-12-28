@@ -47,6 +47,9 @@ data class ServiceState(
     val recording: Boolean = false,
     val clips: Int = 0,
     val clipBytes: Long = 0,
+    /** Bytes left, if too few; and recordings the gallery has not taken yet. */
+    val lowSpace: Long? = null,
+    val waiting: Int = 0,
     /** When the last clip with movement began, or 0. */
     val lastMotion: Long = 0,
     /** People a viewer asks to add. */
@@ -184,6 +187,8 @@ class CameraService : Service() {
                 recording = control.recording != Recording.NONE,
                 clips = control.clipCount,
                 clipBytes = control.clipBytes,
+                lowSpace = control.lowSpace,
+                waiting = control.waiting,
                 lastMotion = control.lastMotion,
                 proposed = control.proposed,
             )

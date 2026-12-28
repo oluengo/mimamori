@@ -95,7 +95,7 @@
     <string name="clip_length">Clip: 5 s abans i 15 s després del moviment</string>
     <string name="resolution">Resolució</string>
     <string name="recording_note">15 fps, sense àudio. 1080p gasta més i escalfa més el mòbil.</string>
-    <string name="cleaning_note">Els clips s’esborren als 7 dies o en passar de 10 GB</string>
+    <string name="cleaning_note">Els clips s’esborren als 7 dies o en passar de 10 GB. Si queda menys d’1 GB lliure, s’esborren abans els més vells, però mai els de les últimes 24 hores ni els 20 més nous.</string>
     <string name="camera_name">Nom de la càmera</string>
     <string name="settings_offline">Connecta’t a la càmera per canviar-ne els ajustos.</string>
     <string name="this_phone">Aquest mòbil</string>
@@ -347,4 +347,15 @@
     <string name="notify_test_text">Les notificacions funcionen.</string>
     <string name="inbox_refused">El teu relé de missatges no l’accepta: %1$s. Si està tancat, canvia’l a la teva app de Nostr, o pots perdre missatges.</string>
     <string name="not_now">Ara no</string>
+    <string name="low_space">Poc espai: les gravacions es poden perdre</string>
+    <string name="low_space_short">Poc espai</string>
+    <string name="low_space_here">Queden %1$s. Allibera espai en aquest mòbil. Per això no s’esborren les de les últimes 24 hores ni les 20 més noves.</string>
+    <string name="low_space_there">%1$s: queden %2$s al mòbil de la càmera.</string>
+    <string name="waiting_here">Continuen al mòbil. Es torna a intentar sol.</string>
+    <string name="waiting_there">Continuen al mòbil de la càmera. Es torna a intentar sol.</string>
+    <plurals name="waiting_clips">
+        <item quantity="one">%1$d gravació sense desar a la galeria</item>
+        <item quantity="many">%1$d gravacions sense desar a la galeria</item>
+        <item quantity="other">%1$d gravacions sense desar a la galeria</item>
+    </plurals>
 </resources>
