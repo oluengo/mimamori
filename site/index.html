@@ -180,7 +180,7 @@ footer { margin-top: 5rem; }
 
 	<section id="get">
 		<h2>Get Mimamori</h2>
-		<p class="lead">Install the same APK on both phones, from GitHub, outside Google Play. Betas are published as pre-releases.</p>
+		<p class="lead">Install the same APK on both phones, from Zapstore or GitHub, outside Google Play. Betas are published as pre-releases.</p>
 		<div class="card rel" data-repo="oluengo/mimamori">
 			<div class="rel-top">
 				<div><div class="rel-k">Latest beta</div><div class="rel-v"><a id="relTag" href="https://github.com/oluengo/mimamori/releases">See it on GitHub</a> <a id="relDate" href="https://github.com/oluengo/mimamori/releases" hidden></a></div></div>
@@ -191,8 +191,9 @@ footer { margin-top: 5rem; }
 				<div><dt>APK SHA-256</dt><dd><code id="relSha">Shown on the release page</code><button class="rel-copy" data-copy-id="relSha">Copy</button></dd></div>
 				<div><dt>Signing certificate SHA-256</dt><dd><code id="relCert">C5:23:A9:16:CB:4B:19:1C:00:36:D0:37:85:88:AE:72:82:B0:E4:6A:8B:BB:AE:17:FA:8A:CA:F7:BA:A3:7D:39</code><button class="rel-copy" data-copy-id="relCert">Copy</button></dd></div>
 			</dl>
-			<p class="rel-note">Check the APK with these values, or let <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a> compare the certificate for you. Android, and so Obtainium and Mimamori's own updater, only installs updates signed with this same certificate.</p>
+			<p class="rel-note">Check the APK with these values, or let <a href="https://github.com/soupslurpr/AppVerifier">AppVerifier</a> compare the certificate for you. Android, and so Zapstore, Obtainium and Mimamori's own updater, only installs updates signed with this same certificate.</p>
 			<ul class="opts">
+				<li><img class="opt-logo" src="img/zapstore.png" alt=""><a href="https://zapstore.dev/apps/io.github.oluengo.mimamori"><b>Zapstore</b></a>: install Mimamori from the Nostr app store, on both phones.</li>
 				<li><img class="opt-logo" src="img/obtainium.png" alt=""><a href="https://github.com/ImranR98/Obtainium"><b>Obtainium</b></a>: add <code>github.com/oluengo/mimamori</code> and turn on pre-releases.</li>
 				<li><b>Inside the app</b>: Settings › Updates can look for new versions (off by default, once a day at most) and update Mimamori itself. Update both phones.</li>
 			</ul>
@@ -224,7 +225,7 @@ footer { margin-top: 5rem; }
 			<details><summary>Do I need two phones?</summary><p>Yes: an old one that stays at home as the camera, and the one you carry as the viewer. Both run the same app; you choose the mode when you open it.</p></details>
 			<details><summary>Is there a cloud?</summary><p>No. The phones talk directly over <a href="https://tailscale.com">Tailscale</a> or <a href="https://www.torproject.org">Tor</a>. A Nostr relay on the camera phone (<a href="https://github.com/greenart7c3/Citrine">Citrine</a>) only helps them find each other. Mimamori has no server of its own.</p></details>
 			<details><summary>Can someone else watch?</summary><p>Only people you approve on the camera, checking four digits. Each one gets the permissions you give; new viewers can only see the live view until you allow more.</p></details>
-			<details><summary>How do updates work?</summary><p>Mimamori can look for new versions in its GitHub releases (off by default, once a day at most) and only installs one signed like yours. In <a href="https://github.com/ImranR98/Obtainium">Obtainium</a>, turn on pre-releases. Update both phones.</p></details>
+			<details><summary>How do updates work?</summary><p>Mimamori can look for new versions in its GitHub releases (off by default, once a day at most) and only installs one signed like yours. You can also update from <a href="https://zapstore.dev/apps/io.github.oluengo.mimamori">Zapstore</a>, or from <a href="https://github.com/ImranR98/Obtainium">Obtainium</a> with pre-releases on. Update both phones.</p></details>
 			<details><summary>Why beta?</summary><p>It is in development. Alerts depend on both phones being connected, and those by message on public relays. Things may change between versions, so do not rely on it for security.</p></details>
 		</div>
 	</section>

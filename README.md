@@ -33,7 +33,13 @@ Beta, in development.
 
 ## Install
 
-Install the same APK on both phones from [Releases](https://github.com/oluengo/mimamori/releases). Betas are marked as pre-releases; in Obtainium, turn on pre-releases to receive them.
+Install the same app on both phones, from any of these:
+
+- [Zapstore](https://zapstore.dev/apps/io.github.oluengo.mimamori), the Nostr app store.
+- [Obtainium](https://github.com/ImranR98/Obtainium): add `https://github.com/oluengo/mimamori` and turn on pre-releases, because betas are marked that way.
+- The APK from [Releases](https://github.com/oluengo/mimamori/releases).
+
+APK certificate SHA-256 fingerprint: `C5:23:A9:16:CB:4B:19:1C:00:36:D0:37:85:88:AE:72:82:B0:E4:6A:8B:BB:AE:17:FA:8A:CA:F7:BA:A3:7D:39`
 
 ## How linking works
 
