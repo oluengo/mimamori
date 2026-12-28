@@ -105,10 +105,15 @@ class CameraControl(
         countClips()
         scope.launch {
             while (isActive) {
-                val before = clips.list().size
-                launch(Dispatchers.IO) { clips.clean() }.join()
-                if (clips.list().size != before) clipsChanged()
-                delay(60 * 60_000L)
+                val before = clips.list()
+                launch(Dispatchers.IO) {
+                    runCatching {
+                        clips.saveWaiting()
+                        clips.clean()
+                    }.onFailure { Log.w("Mimamori", "Cannot tidy up the clips", it) }
+                }.join()
+                if (clips.list() != before) clipsChanged()
+                delay(5 * 60_000L)
             }
         }
         need()

@@ -295,13 +295,13 @@ class Recorder(
             try {
                 if (finished && duration > 0) {
                     store.add(clip.file, start, duration, clip.hand)
-                    onClip()
+                    store.clean()
                 }
             } catch (e: Exception) {
-                Log.w("Mimamori", "Cannot save the clip", e)
-            } finally {
-                clip.file.delete()
+                Log.w("Mimamori", "Cannot keep the clip", e)
             }
+            clip.file.delete()
+            onClip()
         }
     }
 

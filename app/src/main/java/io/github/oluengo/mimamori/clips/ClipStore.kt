@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
 import android.util.AtomicFile
+import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -50,6 +51,9 @@ data class Clip(val id: String, val start: Long, val durationMs: Long, val size:
 class ClipStore(private val context: Context) {
     private val index = AtomicFile(File(context.filesDir, "clips.json"))
     private val thumbnails = File(context.filesDir, "thumbnails").apply { mkdirs() }
+
+    /** Finished recordings on their way to the gallery. They stay here until it takes them. */
+    private val waiting = File(context.filesDir, "waiting").apply { mkdirs() }
     private var clips: List<Clip> = runCatching {
         Json.parseToJsonElement(String(index.readFully())).jsonArray.map { Clip.fromJson(it.jsonObject) }
     }.getOrDefault(emptyList())
@@ -57,18 +61,54 @@ class ClipStore(private val context: Context) {
     /** Newest first. */
     @Synchronized fun list(): List<Clip> = clips
 
-    /** Moves a finished recording to the gallery. Slow: not on the main thread. */
-    fun add(recording: File, start: Long, durationMs: Long, byHand: Boolean): Clip {
+    /** How many the gallery has not taken yet. */
+    val waitingCount get() = waiting.list()?.size ?: 0
+
+    /** Less room than there should be, and no old recordings to delete. */
+    @Volatile var lowSpace = false
+        private set
+
+    /** Takes a finished recording, and the ones that were waiting, to the gallery. Slow: not on the main thread. */
+    fun add(recording: File, start: Long, durationMs: Long, byHand: Boolean) {
+        val file = File(waiting, "$start-$durationMs-$byHand.mp4")
+        if (!recording.renameTo(file)) recording.copyTo(file, overwrite = true)
+        saveWaiting()
+    }
+
+    /** Whether all of them are in the gallery. */
+    fun saveWaiting(): Boolean = synchronized(waiting) {
+        for (file in waiting.listFiles().orEmpty().sortedBy { it.name }) {
+            val parts = file.nameWithoutExtension.split('-')
+            val start = parts[0].toLong()
+            // It was already there: the phone was turned off just then, for example.
+            if (find(start.toString()) == null) try {
+                save(file, start, parts[1].toLong(), parts[2].toBoolean())
+            } catch (e: Exception) {
+                Log.w("Mimamori", "Cannot save the clip; it will be tried again", e)
+                return false
+            }
+            file.delete()
+        }
+        true
+    }
+
+    private fun save(recording: File, start: Long, durationMs: Long, byHand: Boolean) {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date(start))
         val uri = Gallery.save(context, "$stamp.mp4", video = true) { out -> recording.inputStream().use { it.copyTo(out) } }
         val clip = Clip(start.toString(), start, durationMs, recording.length(), byHand, uri.toString())
         runCatching { saveThumbnail(recording, clip) }
         synchronized(this) {
+            val before = clips
             clips = (listOf(clip) + clips).sortedByDescending { it.start }
-            save()
+            try {
+                save()
+            } catch (e: Exception) {
+                // Without its line in the index it would be lost there.
+                clips = before
+                runCatching { Gallery.delete(context, uri) }
+                throw e
+            }
         }
-        clean()
-        return clip
     }
 
     fun open(id: String): InputStream? = find(id)?.let { clip ->
@@ -86,16 +126,14 @@ class ClipStore(private val context: Context) {
         forget(clip)
     }
 
-    /** Deletes what is older than 7 days, and the oldest while there is too much or the phone is nearly full. */
+    /** Deletes what [expired] says, and looks at how much room is left. */
     fun clean(now: Long = System.currentTimeMillis()) {
-        list().filter { now - it.start > MAX_AGE }.forEach { delete(it.id) }
-        while (true) {
-            val current = list()
-            val free = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
-            if (current.isEmpty() || (current.sumOf { it.size } <= MAX_BYTES && free >= MIN_FREE)) return
-            delete(current.last().id)
-        }
+        expired(list(), now, freeBytes()).forEach { delete(it.id) }
+        synchronized(waiting) { waiting.listFiles().orEmpty().filter { now - it.name.substringBefore('-').toLong() > MAX_AGE }.forEach { it.delete() } }
+        lowSpace = freeBytes() < MIN_FREE
     }
+
+    private fun freeBytes() = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
 
     @Synchronized private fun find(id: String) = clips.find { it.id == id }
 
@@ -108,8 +146,13 @@ class ClipStore(private val context: Context) {
     private fun save() {
         val json = JsonArray(clips.map { JsonObject(it.toJson() + ("uri" to JsonPrimitive(it.uri))) }).toString()
         val out = index.startWrite()
-        out.write(json.toByteArray())
-        index.finishWrite(out)
+        try {
+            out.write(json.toByteArray())
+            index.finishWrite(out)
+        } catch (e: Exception) {
+            index.failWrite(out)
+            throw e
+        }
     }
 
     private fun saveThumbnail(recording: File, clip: Clip) {
@@ -131,6 +174,36 @@ class ClipStore(private val context: Context) {
     companion object {
         const val MAX_AGE = 7L * 24 * 60 * 60 * 1000
         const val MAX_BYTES = 10_000_000_000L
-        private const val MIN_FREE = 1_000_000_000L
+        const val MIN_FREE = 1_000_000_000L
+
+        /** For lack of room, neither the newest ones nor those of the last day are ever deleted. */
+        const val KEEP_NEWEST = 20
+        const val KEEP_RECENT = 24L * 60 * 60 * 1000
+
+        /**
+         * Which of [clips], newest first, have to go: those older than 7 days, the oldest while they
+         * take too much, and the oldest while the phone is nearly full. For this last reason, none if
+         * it would not be enough: what fills the phone is something else.
+         */
+        fun expired(clips: List<Clip>, now: Long, free: Long): List<Clip> {
+            val (old, kept) = clips.partition { now - it.start > MAX_AGE }
+            val left = kept.toMutableList()
+            val gone = old.toMutableList()
+            var bytes = left.sumOf { it.size }
+            while (bytes > MAX_BYTES) {
+                val last = left.removeAt(left.lastIndex)
+                bytes -= last.size
+                gone += last
+            }
+            var room = free + gone.sumOf { it.size }
+            val spare = left.drop(KEEP_NEWEST).filter { now - it.start > KEEP_RECENT }
+            if (room + spare.sumOf { it.size } < MIN_FREE) return gone
+            for (clip in spare.asReversed()) {
+                if (room >= MIN_FREE) break
+                gone += clip
+                room += clip.size
+            }
+            return gone
+        }
     }
 }
