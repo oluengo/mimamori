@@ -168,6 +168,12 @@ object Updater {
         if (signers(update).isEmpty() || signers(update) != signers(own)) throw SecurityException("signed with another key")
     }
 
+    fun signersOf(context: Context, file: File?): Set<String> {
+        val packages = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        return signers(if (file == null) packages.getPackageInfo(context.packageName, flags) else packages.getPackageArchiveInfo(file.path, flags)!!)
+    }
+
     private fun signers(info: PackageInfo): Set<String> {
         val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") info.signatures
         return signatures.orEmpty().map { sha256(it.toByteArray()).hex() }.toSet()

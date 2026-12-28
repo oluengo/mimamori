@@ -100,6 +100,13 @@ class LiveOnDeviceTest {
     }
 
     @Test fun recordsAndSendsClips() {
+        // The clips' files are never read where the screens are drawn.
+        val slow = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val policy = android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites()
+            .penaltyListener(java.util.concurrent.Executors.newSingleThreadExecutor()) { violation ->
+                if (violation.stackTrace.any { "ClipStore" in it.className }) slow += violation.stackTrace.first { "ClipStore" in it.className }.toString()
+            }.build()
+        onMain { android.os.StrictMode.setThreadPolicy(policy) }
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("the service") { CameraService.state.value.relayUp }
         }
@@ -182,6 +189,8 @@ class LiveOnDeviceTest {
         assertTrue("the date is not there: $light", light > lines / 8)
         reader.release()
         onMain { viewer.remote.close() }
+        onMain { android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) }
+        assertEquals(emptyList<String>(), slow.distinct())
     }
 
     @Test fun lowLightAndTorch() {
