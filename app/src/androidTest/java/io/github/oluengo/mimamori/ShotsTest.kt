@@ -50,7 +50,7 @@ class ShotsTest {
         store.mode = Mode.CAMERA; store.cameraOn = true; store.cameraName = "Salón"; store.pairTor = false
         store.viewers = listOf(Peer("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798", "Oscar", permissions = setOf(Permission.FULL), tor = true))
         ActivityScenario.launch(MainActivity::class.java).use {
-            wait("tor") { io.github.oluengo.mimamori.tor.CameraOnion.address.value != null }; Thread.sleep(2000); shot("a2camera")
+            wait("tor") { io.github.oluengo.mimamori.tor.Onion.address.value != null }; Thread.sleep(2000); shot("a2camera")
             tap("Ajustes"); tap("Privacidad"); shot("a4privacy"); ui.executeShellCommand("input keyevent 4").close(); Thread.sleep(1500)
             tap("Mimamori"); tap("Personas y permisos"); tap("Añadir a alguien"); tap("Tailscale"); shot("a3add")
         }
