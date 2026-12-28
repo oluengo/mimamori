@@ -58,7 +58,7 @@ class RecordingsOnDeviceTest {
         deleteAll()
     }
 
-    /** 0.8 GB free and 300 MB of recordings: deleting them all would not be enough. */
+    /** 0.8 GB free and 300 MB of recordings: with the ones that may be deleted there would not be enough. */
     @Test fun aFullPhoneDoesNotDeleteThemAll() {
         val clips = ClipStore(app)
         val video = File(app.cacheDir, "clip.mp4").apply { writeBytes(ByteArray(12_000_000)) }
@@ -92,11 +92,13 @@ class RecordingsOnDeviceTest {
             Thread.sleep(3000)
             onMain { CameraService.current!!.setArmed(false) }
         }
+        fun videos() = listOf(app.cacheDir, app.filesDir).flatMap { it.walk().toList() }.filter { it.extension == "mp4" }.toSet()
+        val before = videos()
         Gallery.fails = true
         record()
         Thread.sleep(4000)
         assertEquals(0, CameraService.state.value.clips)
-        val kept = listOf(app.cacheDir, app.filesDir).flatMap { it.walk().toList() }.filter { it.extension == "mp4" && it.name != "clip.mp4" }
+        val kept = videos() - before
         assertEquals("the recording is still in the phone", 1, kept.size)
 
         // The next one takes it to the gallery too.
