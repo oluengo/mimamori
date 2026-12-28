@@ -102,9 +102,14 @@ code { font: .86em var(--mono); background: var(--accent-bg); padding: .1rem .35
 details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1.1rem; margin-bottom: .6rem; }
 summary { cursor: pointer; font-weight: 600; }
 details p { margin: .6rem 0 0; color: var(--muted); }
-footer { margin-top: 5rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; align-items: center; }
-footer a { color: var(--muted); }
+/* Common footer of every landing (WEB-012): same links, same order, same "Built with AI" line. */
+footer { border-top: 1px solid var(--line); padding: 2.5rem 0 3rem; color: var(--muted); font-size: .9rem; }
+footer .wrap { display: grid; gap: 1rem; }
+footer .links { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+footer .links a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+footer .links a:hover { color: var(--accent); }
+footer .made a { color: inherit; }
+footer { margin-top: 5rem; }
 .donate { flex-basis: 100%; display: grid; gap: .6rem; margin-bottom: .6rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: .45rem; font: inherit; font-size: .88rem; font-weight: 600; text-decoration: none; color: var(--ink); border: 1px solid; border-radius: 999px; padding: .35rem .85rem .35rem .4rem; cursor: pointer; }
@@ -227,6 +232,14 @@ footer a { color: var(--muted); }
 
 <footer>
 	<div class="wrap">
+		<nav class="links" aria-label="Project">
+			<a href="https://github.com/oluengo/mimamori/releases">Releases</a>
+			<a href="https://github.com/oluengo/mimamori/blob/main/CHANGELOG.md">Changelog</a>
+			<a href="https://github.com/oluengo/mimamori/issues/new">Report a problem</a>
+			<a href="https://github.com/oluengo/mimamori">GitHub</a>
+			<a href="https://github.com/oluengo/mimamori/blob/main/LICENSE">MIT License</a>
+			<a href="https://oluengo.github.io/">More apps</a>
+		</nav>
 		<div class="donate">
 			<span>Support the project · tap to copy</span>
 			<div class="chips">
@@ -236,10 +249,7 @@ footer a { color: var(--muted); }
 				<span id="copied" role="status"></span>
 			</div>
 		</div>
-		<span>Mimamori · MIT</span>
-		<a href="https://github.com/oluengo/mimamori">GitHub</a>
-		<a href="https://oluengo.github.io/">More apps</a>
-		<span>Made with AI · tested by humans</span>
+		<div class="made">Built with AI · tested by humans</div>
 	</div>
 </footer>
 
