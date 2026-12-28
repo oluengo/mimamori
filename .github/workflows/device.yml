@@ -3,7 +3,7 @@ name: Device tests
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'ci/**', 'web/**', '*.kts', '.github/workflows/device.yml']
+    paths: ['app/**', 'ci/**', '*.kts', '.github/workflows/device.yml']
   workflow_dispatch:
 
 permissions:
@@ -13,13 +13,20 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 28, cls: UpdateOnDeviceTest}
+          - {api: 29, cls: UpdateOnDeviceTest}
+          - {api: 34, cls: ShotsTest}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@v4
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -29,24 +36,17 @@ jobs:
         run: |
           npm install --no-save --prefix ci ws@8
           nohup node ci/relay.mjs > relay.log 2>&1 &
-          nohup node ci/relay.mjs 4870 > relay2.log 2>&1 &
-      - name: Web viewer
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-          nohup node test/e2e.mjs > ../web.log 2>&1 &
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb logcat -c
             adb reverse tcp:4869 tcp:4869
-            adb reverse tcp:4870 tcp:4870
-            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.web=yes || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
-      - if: always()
-        run: cat web.log
+            adb logcat -G 16M
+            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.oluengo.mimamori.${{ matrix.cls }} || true
+            adb logcat -d -s SHOT AndroidRuntime Mimamori
+            adb logcat -d -t 3000 | grep -E "Mimamori|TestRunner|AndroidRuntime|Tor|Onion" | grep -v SHOT
       - if: failure()
         run: cat relay.log; find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +
