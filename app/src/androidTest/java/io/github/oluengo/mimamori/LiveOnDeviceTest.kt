@@ -163,6 +163,8 @@ class LiveOnDeviceTest {
         waitFor("the clips to be deleted") { fresh().isEmpty() }
         onMain { viewer.stop() }
         waitFor("the camera to rest") { CameraService.state.value.watching == 0 }
+        onMain { android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) }
+        assertEquals(emptyList<String>(), slow.distinct())
     }
 
     /** Brings the clip and checks that it is a proper video. */
@@ -189,8 +191,6 @@ class LiveOnDeviceTest {
         assertTrue("the date is not there: $light", light > lines / 8)
         reader.release()
         onMain { viewer.remote.close() }
-        onMain { android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) }
-        assertEquals(emptyList<String>(), slow.distinct())
     }
 
     @Test fun lowLightAndTorch() {
