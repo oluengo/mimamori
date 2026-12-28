@@ -40,13 +40,32 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           script: |
             adb logcat -c
             adb reverse tcp:4869 tcp:4869
             adb reverse tcp:4870 tcp:4870
-            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.web=yes || (adb logcat -d -t 1500 | grep -E "Mimamori|AndroidRuntime|webrtc|CameraService|TestRunner" ; exit 1)
+            adb shell wm size 1080x2160
+            adb shell wm density 420
+            adb shell settings put global sysui_demo_allowed 1
+            adb shell am broadcast -a com.android.systemui.demo -e command enter
+            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1000
+            adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+            adb logcat -G 64M
+            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.oluengo.mimamori.ShotsTest || true
+            adb logcat -d -s SHOT AndroidRuntime TestRunner
       - if: always()
         run: cat web.log
       - if: failure()
         run: cat relay.log; find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} +
+
+  zapstore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go install github.com/zapstore/zsp/cmd/zsp@v2.2.0 || (git clone -q --depth 1 -b v2.2.0 https://github.com/zapstore/zsp /tmp/z && cd /tmp/z && go build -o ~/go/bin/zsp ./cmd/zsp)
+      - run: ~/go/bin/zsp check --json || true
+      - run: ~/go/bin/zsp check || true

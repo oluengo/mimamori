@@ -1,0 +1,59 @@
+# Zapstore (store on Nostr). Publishes the APK of the newest GitHub Release (tags vX.Y.Z).
+# Publish: `zsp publish` (check first with `zsp check`) with SIGN_WITH=bunker://… in the environment.
+# Never store the nsec key here or in the repository.
+# Icon, screenshots and release notes are URLs, so zsp works from any folder (after pushing to main).
+# Release notes: the CHANGELOG.md section of that version ("## X.Y.Z").
+repository: https://github.com/oluengo/mimamori
+release_filter: ^v\d+\.\d+\.\d+$
+match: ^mimamori-\d+\.\d+\.\d+\.apk$
+# Every 0.x release is a pre-release on GitHub; without this line zsp finds none. Remove it at 1.0.
+prerelease_channel: beta
+metadata_sources: []
+
+name: Mimamori
+summary: "Beta: an old phone as your home camera. No cloud, straight from phone to phone."
+description: |
+  Mimamori turns an old Android phone into a home camera that you watch from your everyday phone. No cloud: the two phones talk directly over Tailscale or Tor. Free, no ads. In English, Spanish and Catalan.
+
+  **Beta.** Alerts depend on both phones being connected. Things may break or change between versions, so do not rely on it for security.
+
+  **How it works**
+
+  Install the same app on both phones (Android 8 or later) and choose **Camera** on the one that stays at home and **Viewer** on yours. Scan a QR, compare four digits and approve on the camera.
+
+  - **With Tor:** nothing else to install. Tor is inside the app.
+  - **With Tailscale:** faster. Both phones need Tailscale, and the camera phone also needs Citrine, a Nostr relay for Android.
+
+  **What it does**
+
+  - **Live view**, always encrypted, with the camera phone's screen off. No sound.
+  - **Clips on movement:** from 5 seconds before to 15 after, with sensitivity and zone. They stay on the camera phone.
+  - **Notifications** on the viewer, with no push server.
+  - **Several cameras** in one viewer.
+  - **People and permissions:** you choose what each person can do, and one master can manage people from afar.
+  - **Low light, flash, capture** and recording by hand.
+  - **Web viewer**, optional: your cameras in a browser, each browser approved by you.
+  - **Nostr account**, optional: alerts as private messages (NIP-17) and an encrypted backup of your cameras.
+
+  **Privacy**
+
+  - No servers of its own, no analytics, no trackers. Video goes only from the camera to the people you approve.
+  - Never sees your private key: sign with Amber (NIP-55) or a bunker (NIP-46). Each mode has its own key, encrypted on the phone.
+  - Permissions: camera (to film, or to scan the QR); notifications; running in the background, and without battery limits if you allow it; and "Display over other apps", optional, only so that the camera opens by itself after a restart.
+  - "Install unknown apps", only to update from GitHub inside the app: it checks the signature first. Off until you choose it. It works the same if you installed it from Zapstore: same APK, same signature.
+  - Point the camera only at your own space, and tell the people who live with you or visit.
+
+  Built with AI · tested by humans.
+license: MIT
+website: https://oluengo.github.io/mimamori/
+tags: [camera, security-camera, home, privacy, nostr, tor, tailscale]
+supported_nips: ["17", "19", "44", "46", "55", "57", "59", "65", "78"]
+
+icon: https://raw.githubusercontent.com/oluengo/mimamori/main/docs/brand/mimamori-icon.png
+images:
+  - https://raw.githubusercontent.com/oluengo/mimamori/main/screenshots/01-live.jpg
+  - https://raw.githubusercontent.com/oluengo/mimamori/main/screenshots/02-clips.jpg
+  - https://raw.githubusercontent.com/oluengo/mimamori/main/screenshots/03-camera.jpg
+  - https://raw.githubusercontent.com/oluengo/mimamori/main/screenshots/04-people.jpg
+  - https://raw.githubusercontent.com/oluengo/mimamori/main/screenshots/05-link.jpg
+release_notes: https://raw.githubusercontent.com/oluengo/mimamori/main/CHANGELOG.md
